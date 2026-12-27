@@ -8,7 +8,8 @@ import {
   drawExtraEnemy,
 } from './heroRenderer';
 import { drawEnemyAccessory } from './levelEnemies';
-import { drawSkinBack, drawSkinOverlay } from './skinRenderer';
+import { drawRedesignedSkin } from './skinRenderer';
+import { drawSkinProjectile } from './skinProjectiles';
 import { getSkinById } from './skins';
 import type {
   BossState,
@@ -1663,6 +1664,11 @@ export function drawPlayer(ctx: CanvasRenderingContext2D, p: PlayerState, time: 
     drawWing(1, false);
   }
 
+  // Full-body custom Canvas 2D skin redesign (replaces base silhouette entirely for all 30 skins!)
+  const usedCustomSkin =
+    !isMutant && p.skinId && p.skinId !== 'classic' && drawRedesignedSkin(ctx, p, time);
+  if (!usedCustomSkin) {
+
   // Champion Obsidian & Crimson Cape on Phase 5 (when not mutated)!
   if (p.phase === 5 && !isMutant) {
     const flap = Math.sin(time * 18) * 9;
@@ -1696,11 +1702,6 @@ export function drawPlayer(ctx: CanvasRenderingContext2D, p: PlayerState, time: 
     ctx.arc(-34, -2, isMutant ? 12 : 10, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
-  }
-
-  // Custom Skin behind-body elements (Tanuki tail, capes, backpacks, auras, petals!)
-  if (!isMutant && p.skinId && p.skinId !== 'classic') {
-    drawSkinBack(ctx, p.hero, p.skinId, time);
   }
 
   // Draw Capibara or Cheems body when NOT mutated (Borrego & Mutant share legs/muscular body below)
@@ -2090,10 +2091,7 @@ export function drawPlayer(ctx: CanvasRenderingContext2D, p: PlayerState, time: 
   } // end Borrego head
   } // end Borrego/Mutant branch
 
-  // Custom Skin front overlay (hats, masks, visors, scarves, pixel-art grid!)
-  if (!isMutant && p.skinId && p.skinId !== 'classic') {
-    drawSkinOverlay(ctx, p.hero, p.skinId, time);
-  }
+  } // end default hero body/skin branch
 
   ctx.restore();
 
@@ -2142,6 +2140,18 @@ export function drawPlayer(ctx: CanvasRenderingContext2D, p: PlayerState, time: 
 function drawProjectile(ctx: CanvasRenderingContext2D, proj: Projectile, time: number) {
   ctx.save();
   ctx.translate(proj.x, proj.y);
+
+  // Custom skin-themed player shot (all 30 skins!)
+  if (
+    proj.owner === 'player' &&
+    proj.skinId &&
+    proj.skinId !== 'classic' &&
+    (proj.kind === 'spit' || proj.kind === 'mega_spit' || proj.kind === 'fire_blast') &&
+    drawSkinProjectile(ctx, proj, time)
+  ) {
+    ctx.restore();
+    return;
+  }
 
   if (proj.kind === 'fire_blast') {
     // Roaring Borregomutado Fire Blast!

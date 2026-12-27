@@ -165,6 +165,7 @@ export interface Projectile {
   damage: number;
   life: number;
   parried: boolean;
+  skinId?: string;
 }
 
 export interface LevelConfig {

@@ -3,6 +3,7 @@ import { getBossConfig, getHeroPhaseConfig, getLevelConfig, getPhaseConfig, HERO
 import { getLevelEnemySpec } from './levelEnemies';
 import { renderGameWorld } from './renderer';
 import { DEFAULT_SKIN_ID, getSkinById } from './skins';
+import { getSkinProjectilePalette } from './skinProjectiles';
 import {
   areAllHardLevelsCompleted,
   areAllNormalLevelsCompleted,
@@ -582,9 +583,11 @@ export class SuperBorregoEngine {
       damage: isMutant ? 3 : isMega ? 2 : 1,
       life: 2.0,
       parried: false,
+      skinId: p.skinId,
     });
 
-    // Spit / Flame splash particles
+    // Spit / Flame / Skin-themed splash particles
+    const skinColors = getSkinProjectilePalette(p.skinId);
     for (let i = 0; i < (isMutant ? 7 : 4); i++) {
       this.particles.push({
         x: p.x + 30 * cfg.scale,
@@ -592,13 +595,23 @@ export class SuperBorregoEngine {
         vx: 140 + Math.random() * 120,
         vy: (Math.random() - 0.5) * 110,
         size: (isMutant ? 6 : 4) + Math.random() * 4,
-        color: isMutant ? (i % 2 === 0 ? '#FEF08A' : '#F97316') : isMega ? '#FEF08A' : '#7DD3FC',
+        color: skinColors
+          ? i % 2 === 0
+            ? skinColors[0]
+            : skinColors[1]
+          : isMutant
+            ? i % 2 === 0
+              ? '#FEF08A'
+              : '#F97316'
+            : isMega
+              ? '#FEF08A'
+              : '#7DD3FC',
         life: 0.26,
         maxLife: 0.26,
-        gravity: isMutant ? -40 : 200,
+        gravity: isMutant || skinColors ? -35 : 200,
         rotation: 0,
         vRot: 0,
-        shape: isMutant ? 'spark' : 'circle',
+        shape: isMutant || skinColors ? 'spark' : 'circle',
       });
     }
     this.emitHud();

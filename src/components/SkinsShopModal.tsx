@@ -3,6 +3,7 @@ import { Check, Coins, Home, Lock, ShoppingBag } from 'lucide-react';
 import { HERO_META } from '../game/data';
 import { drawPlayer } from '../game/renderer';
 import { buildPreviewPlayer } from '../game/skinRenderer';
+import { drawSkinProjectile } from '../game/skinProjectiles';
 import { DEFAULT_SKIN_ID, getSkinsForHero, type HeroSkin } from '../game/skins';
 import type { HeroId, SaveData } from '../game/types';
 
@@ -51,7 +52,7 @@ const SkinPreviewCanvas: React.FC<{
       ctx.fillRect(0, canvas.height - 14, canvas.width, 14);
 
       const preview = buildPreviewPlayer(hero, skinId);
-      preview.x = 58;
+      preview.x = 46;
       preview.y = 54 + Math.sin(t * 3.8) * 3.2;
       preview.legCycle = t * 5;
       preview.grounded = false;
@@ -59,9 +60,43 @@ const SkinPreviewCanvas: React.FC<{
       ctx.save();
       ctx.imageSmoothingEnabled = !pixelated;
       ctx.translate(preview.x, preview.y);
-      ctx.scale(0.88, 0.88);
+      ctx.scale(0.84, 0.84);
       ctx.translate(-preview.x, -preview.y);
       drawPlayer(ctx, preview, t);
+      ctx.restore();
+
+      // Live preview of the skin's custom projectile flying out!
+      const shotPhase = (t * 0.85) % 1;
+      const sx = 78 + shotPhase * 48;
+      const sy = 50 + Math.sin(t * 3.8) * 2.2;
+      ctx.save();
+      ctx.globalAlpha = shotPhase > 0.82 ? Math.max(0, (1 - shotPhase) / 0.18) : 1;
+      ctx.translate(sx, sy);
+      const demoProj = {
+        id: 1,
+        owner: 'player' as const,
+        kind: 'spit' as const,
+        shotStyle: 'spiky' as const,
+        x: sx,
+        y: sy,
+        vx: 600,
+        vy: 0,
+        r: 9,
+        damage: 1,
+        life: 1,
+        parried: false,
+        skinId,
+      };
+      if (!drawSkinProjectile(ctx, demoProj, t)) {
+        // Default blue comic spit droplet for classic look
+        ctx.fillStyle = '#38BDF8';
+        ctx.strokeStyle = '#24140B';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, 10, 7, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      }
       ctx.restore();
 
       rafId = requestAnimationFrame(draw);
