@@ -792,7 +792,16 @@ export function drawExtraEnemy(ctx: CanvasRenderingContext2D, e: Enemy, time: nu
  */
 export function drawExtraBoss(ctx: CanvasRenderingContext2D, b: BossState, time: number): boolean {
   const { species, bodyColor, accentColor } = b.config;
-  if (species !== 'caiman' && species !== 'cat') return false;
+  if (
+    species !== 'caiman' &&
+    species !== 'cat' &&
+    species !== 'syringe' &&
+    species !== 'wolf' &&
+    species !== 'hydra_sheep' &&
+    species !== 'godin_vamp'
+  ) {
+    return false;
+  }
 
   ctx.save();
   ctx.translate(b.x, b.y);
@@ -800,6 +809,774 @@ export function drawExtraBoss(ctx: CanvasRenderingContext2D, b: BossState, time:
   ctx.scale(pulse, pulse);
 
   const flash = b.hitFlash > 0;
+  ctx.strokeStyle = '#0F172A';
+  ctx.lineWidth = 4;
+
+  // === GYM BOSS: JERINGA GIGANTE "CICLO" ===
+  if (species === 'syringe') {
+    const plunger = Math.sin(time * (b.phase === 2 ? 12 : 5)) * 10;
+    // Toxic green/red aura glow
+    ctx.save();
+    ctx.globalAlpha = 0.3;
+    ctx.fillStyle = b.phase === 2 ? '#EF4444' : '#22C55E';
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 96, 46, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    // Sharp steel needle pointing left
+    ctx.fillStyle = '#E2E8F0';
+    ctx.strokeStyle = '#0F172A';
+    ctx.lineWidth = 3.2;
+    ctx.beginPath();
+    ctx.moveTo(-64, -4);
+    ctx.lineTo(-116, 0);
+    ctx.lineTo(-64, 4);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Toxic glowing drop hanging off needle tip
+    ctx.fillStyle = '#A3E635';
+    ctx.beginPath();
+    ctx.arc(-114, 9 + Math.sin(time * 9) * 3, 5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Needle collar hub
+    ctx.fillStyle = '#334155';
+    roundRect(ctx, -68, -11, 14, 22, 3);
+    ctx.fill();
+    ctx.stroke();
+
+    // Giant transparent glass barrel
+    ctx.fillStyle = flash ? '#FFFFFF' : 'rgba(240, 253, 244, 0.94)';
+    ctx.strokeStyle = '#0F172A';
+    ctx.lineWidth = 4;
+    roundRect(ctx, -56, -28, 112, 56, 10);
+    ctx.fill();
+    ctx.stroke();
+
+    // Glowing "CICLO" neon liquid sloshing inside
+    const liquidW = 68 + plunger * 0.6;
+    ctx.fillStyle = flash ? '#FEF08A' : b.phase === 2 ? '#EF4444' : '#22C55E';
+    roundRect(ctx, -52, -23, Math.max(24, liquidW), 46, 6);
+    ctx.fill();
+
+    // Measurement ticks along top of barrel
+    ctx.strokeStyle = '#0F172A';
+    ctx.lineWidth = 2.6;
+    for (let tx = -36; tx <= 36; tx += 18) {
+      ctx.beginPath();
+      ctx.moveTo(tx, -28);
+      ctx.lineTo(tx, -17);
+      ctx.stroke();
+    }
+
+    // Bold "CICLO" label printed right on the syringe barrel!
+    ctx.save();
+    ctx.fillStyle = '#0F172A';
+    ctx.font = 'bold 28px Fredoka, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.strokeStyle = '#FFFFFF';
+    ctx.lineWidth = 5;
+    ctx.strokeText('CICLO', 0, 2);
+    ctx.fillText('CICLO', 0, 2);
+    ctx.restore();
+
+    // Angry gym boss eyes on front cap
+    ctx.fillStyle = '#FFFFFF';
+    ctx.strokeStyle = '#0F172A';
+    ctx.lineWidth = 2.6;
+    for (const ey of [-12, 12]) {
+      ctx.beginPath();
+      ctx.arc(-44, ey, 6.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#DC2626';
+      ctx.beginPath();
+      ctx.arc(-46, ey, 3.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#FFFFFF';
+    }
+
+    // Rear flange wings
+    ctx.fillStyle = '#475569';
+    ctx.strokeStyle = '#0F172A';
+    ctx.lineWidth = 3.5;
+    roundRect(ctx, 54, -42, 12, 84, 4);
+    ctx.fill();
+    ctx.stroke();
+
+    // Sliding plunger rod + thumb pad
+    ctx.fillStyle = '#94A3B8';
+    roundRect(ctx, 64, -9, 32 + plunger, 18, 3);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = b.phase === 2 ? '#EF4444' : '#FACC15';
+    roundRect(ctx, 94 + plunger, -28, 13, 56, 5);
+    ctx.fill();
+    ctx.stroke();
+
+    // Red athletic headband wrapped on the barrel!
+    ctx.fillStyle = '#EF4444';
+    ctx.strokeStyle = '#0F172A';
+    ctx.lineWidth = 3;
+    roundRect(ctx, 26, -32, 14, 64, 4);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.restore();
+    return true;
+  }
+
+  // === LEVEL 30 FINAL BOSS: EL LOBO SECUESTRADOR (carrying Borrego's Mom!) ===
+  if (species === 'wolf') {
+    // Billowing crimson villain cape
+    ctx.fillStyle = '#B91C1C';
+    ctx.strokeStyle = '#0F172A';
+    ctx.lineWidth = 3.8;
+    ctx.beginPath();
+    ctx.moveTo(16, -30);
+    ctx.quadraticCurveTo(78 + Math.sin(time * 12) * 10, -24, 98 + Math.cos(time * 10) * 14, 24);
+    ctx.quadraticCurveTo(58, 42 + Math.sin(time * 14) * 8, 18, 22);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Floating dark aura
+    ctx.save();
+    ctx.globalAlpha = 0.4;
+    ctx.fillStyle = b.phase === 2 ? '#EF4444' : '#7E22CE';
+    ctx.beginPath();
+    ctx.ellipse(0, 6, 72, 54, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    // Torso
+    ctx.fillStyle = flash ? '#FFFFFF' : bodyColor;
+    ctx.beginPath();
+    ctx.ellipse(4, 10, 48, 38, -0.08, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Jagged chest mane
+    ctx.fillStyle = flash ? '#FEF08A' : '#4B475C';
+    ctx.beginPath();
+    ctx.moveTo(-28, -4);
+    ctx.lineTo(-10, -18);
+    ctx.lineTo(-16, 8);
+    ctx.lineTo(0, -6);
+    ctx.lineTo(-6, 22);
+    ctx.lineTo(-24, 20);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Wolf head facing left
+    ctx.save();
+    ctx.translate(-34, -26);
+    ctx.fillStyle = flash ? '#FFFFFF' : bodyColor;
+    // Sharp ears
+    ctx.beginPath();
+    ctx.moveTo(-8, -16);
+    ctx.lineTo(-18, -50);
+    ctx.lineTo(6, -24);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(10, -18);
+    ctx.lineTo(22, -52);
+    ctx.lineTo(30, -18);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Head & snout
+    ctx.beginPath();
+    ctx.ellipse(6, 0, 30, 24, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.ellipse(-22, 6, 20, 13, -0.05, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Nose & fanged grin
+    ctx.fillStyle = '#0F172A';
+    ctx.beginPath();
+    ctx.arc(-38, 2, 6.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#FFFFFF';
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ctx.moveTo(-34, 13);
+    ctx.lineTo(-8, 12);
+    ctx.lineTo(-10, 22 + Math.sin(time * 14) * 3);
+    ctx.lineTo(-30, 22 + Math.sin(time * 14) * 3);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Glowing crimson eyes
+    ctx.fillStyle = '#EF4444';
+    ctx.beginPath();
+    ctx.moveTo(-12, -10);
+    ctx.lineTo(6, -3);
+    ctx.lineTo(-8, 3);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(10, -11);
+    ctx.lineTo(26, -4);
+    ctx.lineTo(13, 2);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#FEF08A';
+    ctx.beginPath();
+    ctx.arc(-4, -3, 2.5, 0, Math.PI * 2);
+    ctx.arc(16, -4, 2.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    // Rope sack behind Wolf holding Borrego's Mom calling ¡AYUDA!
+    ctx.save();
+    ctx.translate(46, 28);
+    ctx.rotate(Math.sin(time * 6) * 0.08);
+    ctx.fillStyle = '#D6B17C';
+    ctx.strokeStyle = '#0F172A';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.ellipse(0, 12, 26, 22, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    // Mom sheep head peeking out
+    ctx.fillStyle = '#FFF8EE';
+    ctx.beginPath();
+    ctx.arc(-2, -12, 13, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    // Pink bow on Mom
+    ctx.fillStyle = '#FB7185';
+    ctx.beginPath();
+    ctx.ellipse(-10, -23, 6, 4, -0.3, 0, Math.PI * 2);
+    ctx.ellipse(4, -23, 6, 4, 0.3, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    // Speech bubble
+    ctx.fillStyle = '#FFFFFF';
+    ctx.lineWidth = 2.2;
+    roundRect(ctx, -28, -50, 56, 18, 7);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#DC2626';
+    ctx.font = 'bold 11px Fredoka, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('¡AYUDA!', 0, -41);
+    ctx.restore();
+
+    ctx.restore();
+    return true;
+  }
+
+  // === HARD MODE TRUE FINAL BOSS: BORREGO MUTADO VERDE DE 3 CABEZAS CON OJOS ROJOS ===
+  if (species === 'hydra_sheep') {
+    const flap = Math.sin(time * (b.phase === 2 ? 16 : 11)) * 22;
+    // Crackling radioactive toxic green aura
+    ctx.save();
+    ctx.globalAlpha = 0.36 + Math.sin(time * 12) * 0.1;
+    ctx.fillStyle = b.phase === 2 ? '#EF4444' : '#4ADE80';
+    ctx.beginPath();
+    ctx.arc(0, 0, 108, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    // Giant dark demon-mutant bat wings!
+    ctx.fillStyle = flash ? '#FEF08A' : '#14532D';
+    ctx.strokeStyle = '#052E16';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(6, -18);
+    ctx.quadraticCurveTo(56, -86 + flap, 102, -48 + flap * 0.8);
+    ctx.lineTo(78, -8 + flap * 0.4);
+    ctx.lineTo(52, 8 + flap * 0.25);
+    ctx.lineTo(18, 6);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.moveTo(-4, 16);
+    ctx.quadraticCurveTo(44, 62 - flap * 0.6, 86, 46 - flap * 0.5);
+    ctx.lineTo(58, 18 - flap * 0.3);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Massive muscular radioactive green wool torso
+    ctx.fillStyle = flash ? '#FFFFFF' : '#16A34A';
+    ctx.strokeStyle = '#052E16';
+    ctx.lineWidth = 4.2;
+    for (const [px, py, pr] of [
+      [-10, -24, 30],
+      [18, -16, 32],
+      [22, 18, 30],
+      [-6, 26, 28],
+      [-18, 2, 32],
+    ]) {
+      ctx.beginPath();
+      ctx.arc(px, py, pr, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    }
+    // Glowing green core chest muscles
+    ctx.fillStyle = '#4ADE80';
+    ctx.beginPath();
+    ctx.ellipse(-6, 4, 24, 22, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Draw THREE fierce horned green mutant sheep heads with glowing RED eyes!
+    const drawMutantHead = (hx: number, hy: number, rot: number, sc: number) => {
+      ctx.save();
+      ctx.translate(hx, hy);
+      ctx.rotate(rot);
+      ctx.scale(sc, sc);
+
+      // Thick muscular green neck connecting back to torso
+      ctx.fillStyle = flash ? '#FFFFFF' : '#15803D';
+      ctx.strokeStyle = '#052E16';
+      ctx.lineWidth = 3.5;
+      roundRect(ctx, 4, -10, 32, 20, 8);
+      ctx.fill();
+      ctx.stroke();
+
+      // Massive curved golden-obsidian ram horns!
+      ctx.fillStyle = '#0F172A';
+      ctx.strokeStyle = '#EF4444';
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.arc(6, -18, 13, Math.PI * 0.55, Math.PI * 1.95);
+      ctx.lineTo(14, -10);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Fierce mutant sheep skull
+      ctx.fillStyle = flash ? '#FFFFFF' : '#22C55E';
+      ctx.strokeStyle = '#052E16';
+      ctx.lineWidth = 3.6;
+      ctx.beginPath();
+      ctx.ellipse(-4, 0, 22, 18, -0.08, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Roaring fangs mouth
+      ctx.fillStyle = '#450A0A';
+      ctx.beginPath();
+      ctx.ellipse(-18, 7, 10, 6 + Math.abs(Math.sin(time * 12)) * 2, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#FFFFFF';
+      ctx.beginPath();
+      ctx.moveTo(-24, 3);
+      ctx.lineTo(-20, 10);
+      ctx.lineTo(-16, 3);
+      ctx.moveTo(-14, 3);
+      ctx.lineTo(-10, 9);
+      ctx.lineTo(-6, 3);
+      ctx.fill();
+
+      // GLOWING CRIMSON RED EYES!
+      ctx.fillStyle = '#EF4444';
+      ctx.shadowColor = '#EF4444';
+      ctx.shadowBlur = 12;
+      for (const [ex, ey] of [
+        [-10, -5],
+        [4, -5],
+      ]) {
+        ctx.beginPath();
+        ctx.ellipse(ex, ey, 6, 4.2, -0.2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#FEF08A';
+        ctx.beginPath();
+        ctx.arc(ex - 1, ey, 2.1, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#EF4444';
+      }
+      ctx.shadowBlur = 0;
+
+      ctx.restore();
+    };
+
+    const sway = Math.sin(time * (b.phase === 2 ? 9 : 5));
+    drawMutantHead(-44, -46 + sway * 6, -0.32 + sway * 0.08, 0.92);
+    drawMutantHead(-60, 0 - sway * 5, sway * 0.06, 1.08);
+    drawMutantHead(-42, 46 + sway * 7, 0.34 - sway * 0.08, 0.92);
+
+    ctx.restore();
+    return true;
+  }
+
+  // === FÁBRICA DE BICICLETAS BOSS: EL GODÍN VAMPIRO ===
+  if (species === 'godin_vamp') {
+    const hover = Math.sin(time * (b.phase === 2 ? 9 : 4.5)) * 4;
+    const armWave = Math.sin(time * (b.phase === 2 ? 12 : 6)) * 0.14;
+    const pale = flash ? '#FFFFFF' : '#EAE6DF';
+    const paleShadow = flash ? '#FEF08A' : '#CBC5BA';
+
+    // Subtle eerie vampire aura
+    ctx.save();
+    ctx.globalAlpha = b.phase === 2 ? 0.42 : 0.24;
+    ctx.fillStyle = b.phase === 2 ? '#EF4444' : '#4C1D95';
+    ctx.beginPath();
+    ctx.ellipse(0, 2, 58, 76, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    ctx.save();
+    ctx.translate(0, hover);
+
+    // Subtle fluttering shadow coattail/cape behind the skinny godín
+    ctx.fillStyle = '#1E293B';
+    ctx.strokeStyle = '#0F172A';
+    ctx.lineWidth = 3.2;
+    ctx.beginPath();
+    ctx.moveTo(10, -24);
+    ctx.quadraticCurveTo(46 + Math.sin(time * 8) * 6, -4, 52 + Math.cos(time * 7) * 8, 42);
+    ctx.quadraticCurveTo(28, 34, 8, 22);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Skinny dark dress slacks & dangling pointy shoes
+    const legSwing = Math.sin(time * 6) * 4;
+    ctx.fillStyle = '#1E293B';
+    ctx.lineWidth = 3;
+    roundRect(ctx, -14, 32, 11, 34, 4);
+    ctx.fill();
+    ctx.stroke();
+    roundRect(ctx, 3, 32, 11, 34, 4);
+    ctx.fill();
+    ctx.stroke();
+    // Pointy black dress shoes
+    ctx.fillStyle = '#0F172A';
+    ctx.beginPath();
+    ctx.ellipse(-12 + legSwing * 0.3, 66, 11, 5, -0.08, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.ellipse(5 - legSwing * 0.3, 66, 11, 5, -0.08, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Back thin arm holding an office folder / clipboard
+    ctx.save();
+    ctx.translate(14, -4);
+    ctx.rotate(0.25 + armWave * 0.6);
+    ctx.fillStyle = '#E2E8F0';
+    roundRect(ctx, 0, -5, 22, 10, 4);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = pale;
+    ctx.beginPath();
+    ctx.arc(24, 0, 5.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+
+    // === SKINNY CHECKERED / PLAID SHIRT ("camisa cuadrada") ===
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(-18, -22);
+    ctx.lineTo(18, -22);
+    ctx.lineTo(14, 36);
+    ctx.lineTo(-14, 36);
+    ctx.closePath();
+    ctx.fillStyle = flash ? '#FFFFFF' : '#E0F2FE';
+    ctx.fill();
+
+    // Clip plaid grid pattern strictly inside the shirt
+    if (!flash) {
+      ctx.save();
+      ctx.clip();
+      ctx.strokeStyle = 'rgba(15, 118, 110, 0.55)';
+      ctx.lineWidth = 4;
+      for (let gx = -22; gx <= 22; gx += 10) {
+        ctx.beginPath();
+        ctx.moveTo(gx, -28);
+        ctx.lineTo(gx, 42);
+        ctx.stroke();
+      }
+      ctx.strokeStyle = 'rgba(30, 58, 138, 0.42)';
+      ctx.lineWidth = 3.5;
+      for (let gy = -20; gy <= 38; gy += 10) {
+        ctx.beginPath();
+        ctx.moveTo(-24, gy);
+        ctx.lineTo(24, gy);
+        ctx.stroke();
+      }
+      // Fine crimson accent stripes to make the plaid unmistakably "cuadrada"
+      ctx.strokeStyle = 'rgba(220, 38, 38, 0.48)';
+      ctx.lineWidth = 1.4;
+      for (let gx = -17; gx <= 23; gx += 10) {
+        ctx.beginPath();
+        ctx.moveTo(gx, -28);
+        ctx.lineTo(gx, 42);
+        ctx.stroke();
+      }
+      for (let gy = -15; gy <= 40; gy += 10) {
+        ctx.beginPath();
+        ctx.moveTo(-24, gy);
+        ctx.lineTo(24, gy);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    // Crisp shirt outline + pointed shirt collar
+    ctx.strokeStyle = '#0F172A';
+    ctx.lineWidth = 3.4;
+    ctx.stroke();
+    ctx.fillStyle = '#FFFFFF';
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ctx.moveTo(-13, -23);
+    ctx.lineTo(-2, -13);
+    ctx.lineTo(-7, -23);
+    ctx.closePath();
+    ctx.moveTo(13, -23);
+    ctx.lineTo(2, -13);
+    ctx.lineTo(7, -23);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Belt + buckle
+    ctx.fillStyle = '#0F172A';
+    ctx.fillRect(-15, 29, 30, 6);
+    ctx.fillStyle = '#FACC15';
+    ctx.fillRect(-4, 29, 7, 6);
+
+    // Skinny godín tie
+    ctx.fillStyle = b.phase === 2 ? '#EF4444' : '#991B1B';
+    ctx.strokeStyle = '#0F172A';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(-3, -18);
+    ctx.lineTo(3, -18);
+    ctx.lineTo(2, -12);
+    ctx.lineTo(5, 16);
+    ctx.lineTo(0, 23);
+    ctx.lineTo(-5, 16);
+    ctx.lineTo(-2, -12);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Swinging godín lanyard & ID badge ("Gafete")
+    ctx.save();
+    ctx.translate(6, -18);
+    ctx.rotate(Math.sin(time * 5) * 0.08);
+    ctx.strokeStyle = '#0EA5E9';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(-5, 0);
+    ctx.lineTo(2, 18);
+    ctx.lineTo(6, 0);
+    ctx.stroke();
+    ctx.fillStyle = '#FFFFFF';
+    ctx.strokeStyle = '#0F172A';
+    ctx.lineWidth = 1.8;
+    roundRect(ctx, -3, 17, 10, 13, 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#EF4444';
+    ctx.fillRect(-1, 20, 6, 3);
+    ctx.restore();
+    ctx.restore();
+
+    // Front skinny pale reaching arm (casting spooky attacks leftwards)
+    ctx.save();
+    ctx.translate(-15, -6);
+    ctx.rotate(-0.12 - armWave);
+    ctx.fillStyle = '#E0F2FE';
+    ctx.strokeStyle = '#0F172A';
+    ctx.lineWidth = 2.8;
+    roundRect(ctx, -30, -5, 32, 10, 4);
+    ctx.fill();
+    ctx.stroke();
+    // Plaid cuff stripe
+    ctx.strokeStyle = 'rgba(15, 118, 110, 0.6)';
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.moveTo(-18, -4);
+    ctx.lineTo(-18, 4);
+    ctx.moveTo(-10, -4);
+    ctx.lineTo(-10, 4);
+    ctx.stroke();
+    // Bony pale hand with sharp vampire fingers
+    ctx.fillStyle = pale;
+    ctx.strokeStyle = '#0F172A';
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ctx.arc(-34, 0, 6.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(-39, -3);
+    ctx.lineTo(-47, -8);
+    ctx.moveTo(-40, 0);
+    ctx.lineTo(-49, 0);
+    ctx.moveTo(-39, 3);
+    ctx.lineTo(-46, 8);
+    ctx.stroke();
+    ctx.restore();
+
+    // Thin pale neck
+    ctx.fillStyle = paleShadow;
+    ctx.strokeStyle = '#0F172A';
+    ctx.lineWidth = 2.8;
+    roundRect(ctx, -6, -33, 12, 14, 3);
+    ctx.fill();
+    ctx.stroke();
+
+    // === BALD, PALE, POINTY-EARED VAMPIRE HEAD ===
+    ctx.save();
+    ctx.translate(-2, -52);
+
+    // Prominent pointed vampire ears (both sides!)
+    ctx.fillStyle = pale;
+    ctx.strokeStyle = '#0F172A';
+    ctx.lineWidth = 3.2;
+    // Left (far) pointed ear
+    ctx.beginPath();
+    ctx.moveTo(-16, -4);
+    ctx.lineTo(-42, -18);
+    ctx.lineTo(-20, 10);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    // Right (near) pointed ear
+    ctx.beginPath();
+    ctx.moveTo(16, -4);
+    ctx.lineTo(44, -18);
+    ctx.lineTo(19, 12);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    // Inner ear shadow
+    ctx.fillStyle = '#B8B0A6';
+    ctx.beginPath();
+    ctx.moveTo(20, -2);
+    ctx.lineTo(35, -12);
+    ctx.lineTo(20, 6);
+    ctx.closePath();
+    ctx.fill();
+
+    // Elongated gaunt bald skull
+    ctx.fillStyle = pale;
+    ctx.strokeStyle = '#0F172A';
+    ctx.lineWidth = 3.6;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 21, 27, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Glossy bald-head highlight (clearly no hair!)
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.72)';
+    ctx.beginPath();
+    ctx.ellipse(-6, -16, 8, 4.5, -0.35, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Gaunt cheek hollow shadows
+    ctx.fillStyle = 'rgba(100, 116, 139, 0.25)';
+    ctx.beginPath();
+    ctx.ellipse(-13, 8, 4, 8, 0.2, 0, Math.PI * 2);
+    ctx.ellipse(11, 8, 4, 8, -0.2, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Dark tired godín under-eye circles
+    ctx.strokeStyle = 'rgba(71, 85, 105, 0.65)';
+    ctx.lineWidth = 2.6;
+    ctx.beginPath();
+    ctx.arc(-9, -1, 7.5, 0.15, Math.PI - 0.15);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(6, -1, 7.5, 0.15, Math.PI - 0.15);
+    ctx.stroke();
+
+    // Glowing crimson red vampire eyes!
+    ctx.save();
+    ctx.shadowColor = '#EF4444';
+    ctx.shadowBlur = b.phase === 2 ? 16 : 9;
+    ctx.fillStyle = '#EF4444';
+    ctx.strokeStyle = '#0F172A';
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.ellipse(-9, -3, 6.2, 5.2, 0.12, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.ellipse(6, -3, 6.2, 5.2, -0.12, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    // Bright pinpoint red-white core
+    ctx.fillStyle = '#FEE2E2';
+    ctx.beginPath();
+    ctx.arc(-10.5, -3.5, 2.2, 0, Math.PI * 2);
+    ctx.arc(4.5, -3.5, 2.2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    // Angry angled brows
+    ctx.strokeStyle = '#0F172A';
+    ctx.lineWidth = 3.2;
+    ctx.beginPath();
+    ctx.moveTo(-16, -12);
+    ctx.lineTo(-3, -7);
+    ctx.moveTo(13, -12);
+    ctx.lineTo(1, -7);
+    ctx.stroke();
+
+    // Thin pointy vampire nose
+    ctx.strokeStyle = '#0F172A';
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ctx.moveTo(-2, -1);
+    ctx.lineTo(-7, 6);
+    ctx.lineTo(-1, 7);
+    ctx.stroke();
+
+    // Thin menacing smirk with two sharp white vampire fangs!
+    ctx.strokeStyle = '#0F172A';
+    ctx.lineWidth = 2.6;
+    ctx.beginPath();
+    ctx.moveTo(-11, 13);
+    ctx.quadraticCurveTo(-1, 17, 9, 13);
+    ctx.stroke();
+    ctx.fillStyle = '#FFFFFF';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(-8, 14);
+    ctx.lineTo(-5.5, 21.5);
+    ctx.lineTo(-3, 14.5);
+    ctx.closePath();
+    ctx.moveTo(1, 14.5);
+    ctx.lineTo(3.5, 21.5);
+    ctx.lineTo(6, 14);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.restore();
+    ctx.restore();
+    ctx.restore();
+    return true;
+  }
+
   ctx.strokeStyle = '#0F172A';
   ctx.lineWidth = 4;
 

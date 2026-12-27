@@ -2361,7 +2361,14 @@ function drawProjectile(ctx: CanvasRenderingContext2D, proj: Projectile, time: n
 }
 
 function drawBoss(ctx: CanvasRenderingContext2D, b: BossState, time: number) {
-  if (b.config.species === 'caiman' || b.config.species === 'cat') {
+  if (
+    b.config.species === 'caiman' ||
+    b.config.species === 'cat' ||
+    b.config.species === 'syringe' ||
+    b.config.species === 'wolf' ||
+    b.config.species === 'hydra_sheep' ||
+    b.config.species === 'godin_vamp'
+  ) {
     ctx.save();
     if (b.defeated) {
       ctx.translate(b.x, b.y);

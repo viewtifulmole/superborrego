@@ -9,6 +9,10 @@ export type GameScreen =
 
 export type GameMode = 'STORY' | 'ENDLESS';
 
+export type GameDifficulty = 'NORMAL' | 'HARD';
+
+export type EndingKind = 'none' | 'normal_rescue' | 'hard_true';
+
 export type HeroId = 'borrego' | 'capibara' | 'cheems';
 
 export type LevelId =
@@ -117,7 +121,7 @@ export interface BossConfig {
   levelId: LevelId;
   name: string;
   title: string;
-  species: 'pig' | 'rat' | 'bat' | 'grill' | 'caiman' | 'cat';
+  species: 'pig' | 'rat' | 'bat' | 'grill' | 'caiman' | 'cat' | 'syringe' | 'wolf' | 'hydra_sheep' | 'godin_vamp';
   maxHp: number;
   bodyColor: string;
   accentColor: string;
@@ -308,6 +312,10 @@ export interface FloatingText {
 export interface HudSnapshot {
   screen: GameScreen;
   mode: GameMode;
+  difficulty: GameDifficulty;
+  hardModeUnlocked: boolean;
+  trueEndingUnlocked: boolean;
+  pendingEnding: EndingKind;
   hero: HeroId;
   unlockedCapibara: boolean;
   unlockedCheems: boolean;
@@ -374,10 +382,16 @@ export interface SaveData {
   levelBest: Record<LevelId, number>;
   levelStars: Record<LevelId, number>;
   completedLevels: Record<LevelId, boolean>;
+  hardLevelBest: Record<LevelId, number>;
+  hardLevelStars: Record<LevelId, number>;
+  hardCompletedLevels: Record<LevelId, boolean>;
+  hardModeUnlocked: boolean;
+  trueEndingUnlocked: boolean;
   soundOn: boolean;
   musicOn: boolean;
   selectedHero: HeroId;
   lastLevelId?: LevelId;
+  selectedDifficulty?: GameDifficulty;
   unlockedCapibara: boolean;
   unlockedCheems: boolean;
 }

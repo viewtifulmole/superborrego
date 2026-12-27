@@ -27,13 +27,14 @@ import {
   VolumeX,
   Zap,
 } from 'lucide-react';
+import { EndingCutscene } from './components/EndingCutscene';
 import { IntroCutscene } from './components/IntroCutscene';
 import { PWAInstallBanner, PWAInstallButton } from './components/PWAInstallButton';
 import { BOSSES, getHeroPhases, getLevelsForHero, HERO_META } from './game/data';
 import { SuperBorregoEngine } from './game/engine';
 import { LEVEL_ENEMIES } from './game/levelEnemies';
-import { getHeroCompletedCount, isLevelCompleted, isLevelUnlocked } from './game/storage';
-import type { HeroId, HudSnapshot, LevelId, SaveData } from './game/types';
+import { getHeroCompletedCount, getTotalCompletedCount, isLevelCompleted, isLevelUnlocked } from './game/storage';
+import type { GameDifficulty, HeroId, HudSnapshot, LevelId, SaveData } from './game/types';
 import { useMobileOrientation } from './hooks/useMobileOrientation';
 
 const HERO_ART_SRC = '/assets/aistudio/Gemini_Generated_Image_0f0fcc2e928d1974_4ef371ef.jpeg';
@@ -41,6 +42,10 @@ const HERO_ART_SRC = '/assets/aistudio/Gemini_Generated_Image_0f0fcc2e928d1974_4
 const INITIAL_HUD: HudSnapshot = {
   screen: 'TITLE_MENU',
   mode: 'STORY',
+  difficulty: 'NORMAL',
+  hardModeUnlocked: false,
+  trueEndingUnlocked: false,
+  pendingEnding: 'none',
   hero: 'borrego',
   unlockedCapibara: false,
   unlockedCheems: false,
@@ -219,15 +224,19 @@ export default function App() {
     engineRef.current?.jump();
   };
 
-  const startWithMobileLandscape = (levelId: LevelId, mode: 'STORY' | 'ENDLESS') => {
+  const startWithMobileLandscape = (
+    levelId: LevelId,
+    mode: 'STORY' | 'ENDLESS',
+    difficulty?: GameDifficulty
+  ) => {
     if (orientation.isMobile && (orientation.isPortrait || !orientation.isFullscreen)) {
       void orientation.tryLockLandscape();
     }
-    engineRef.current?.startRun(levelId, mode);
+    engineRef.current?.startRun(levelId, mode, difficulty);
   };
 
   const handlePlayLevel = (levelId: LevelId) => {
-    startWithMobileLandscape(levelId, 'STORY');
+    startWithMobileLandscape(levelId, 'STORY', hud.difficulty);
   };
 
   const handleRequestLandscape = async () => {
@@ -245,6 +254,8 @@ export default function App() {
   const activeHeroMeta = HERO_META[hud.hero];
   const heroLevels = getLevelsForHero(hud.hero);
   const heroPhases = getHeroPhases(hud.hero);
+  const totalNormalDone = save ? getTotalCompletedCount(save, 'NORMAL') : 0;
+  const totalHardDone = save ? getTotalCompletedCount(save, 'HARD') : 0;
   const bossHpPct = hud.bossMaxHp > 0 ? Math.max(0, Math.round((hud.bossHp / hud.bossMaxHp) * 100)) : 0;
 
   return (
@@ -300,6 +311,11 @@ export default function App() {
                 <span className="text-[10px] font-bold text-white text-outline-sm sm:text-xs whitespace-nowrap">
                   {hud.mode === 'ENDLESS' ? hud.levelName : `N${hud.levelIndex} · ${hud.levelName}`}
                 </span>
+                {hud.difficulty === 'HARD' && (
+                  <span className="rounded border border-[#3B2414] bg-gradient-to-b from-red-500 to-rose-700 px-1 py-0 text-[9px] font-extrabold tracking-wide text-yellow-200 leading-tight sm:px-1.5 sm:text-[10px]">
+                    HARD
+                  </span>
+                )}
                 <div className="h-2 w-16 overflow-hidden rounded-full border-2 border-[#3B2414] bg-stone-900/55 sm:h-2.5 sm:w-36">
                   <div
                     className="h-full bg-gradient-to-r from-lime-400 to-yellow-300 transition-all duration-150"
@@ -647,6 +663,32 @@ export default function App() {
               </div>
               <div className="flex items-center gap-1.5">
                 <PWAInstallButton compact={orientation.isCompactLandscape} />
+                {hud.hardModeUnlocked && (
+                  <button
+                    type="button"
+                    onClick={() => engineRef.current?.replayEnding('normal_rescue')}
+                    aria-label="Ver final de rescate"
+                    title="Ver final: Mamá rescatada"
+                    className={`flex items-center justify-center border-2 border-[#3B2414] bg-rose-200 text-rose-700 ${
+                      orientation.isCompactLandscape ? 'h-7 w-7 rounded-lg' : 'h-9 w-9 rounded-xl'
+                    }`}
+                  >
+                    <Heart className={`${orientation.isCompactLandscape ? 'h-3.5 w-3.5' : 'h-4 w-4'} fill-rose-500`} />
+                  </button>
+                )}
+                {hud.trueEndingUnlocked && (
+                  <button
+                    type="button"
+                    onClick={() => engineRef.current?.replayEnding('hard_true')}
+                    aria-label="Ver final verdadero del páramo"
+                    title="Ver final verdadero: Paz en el páramo"
+                    className={`flex items-center justify-center border-2 border-[#3B2414] bg-lime-200 text-emerald-800 ${
+                      orientation.isCompactLandscape ? 'h-7 w-7 rounded-lg' : 'h-9 w-9 rounded-xl'
+                    }`}
+                  >
+                    <Sparkles className={orientation.isCompactLandscape ? 'h-3.5 w-3.5' : 'h-4 w-4'} />
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={() => setShowIntro(true)}
@@ -768,8 +810,8 @@ export default function App() {
                     const selected = hud.hero === id;
                     const meta = HERO_META[id];
                     const reqHero: HeroId | null = id === 'capibara' ? 'borrego' : id === 'cheems' ? 'capibara' : null;
-                    const reqDone = save && reqHero ? getHeroCompletedCount(save, reqHero) : 0;
-                    const selfDone = save ? getHeroCompletedCount(save, id) : 0;
+                    const reqDone = save && reqHero ? getHeroCompletedCount(save, reqHero, 'NORMAL') : 0;
+                    const selfDone = save ? getHeroCompletedCount(save, id, hud.difficulty) : 0;
                     return (
                       <button
                         key={id}
@@ -778,14 +820,16 @@ export default function App() {
                         onClick={() => engineRef.current?.selectHero(id)}
                         title={
                           unlocked
-                            ? `${meta.levelRange} · ${selfDone}/10 completados`
+                            ? `${meta.levelRange} · ${selfDone}/10 completados (${hud.difficulty})`
                             : `${meta.unlockHint} (${reqDone}/10)`
                         }
                         className={`flex items-center gap-1 rounded-xl border-2 border-[#3B2414] font-bold transition-transform whitespace-nowrap ${
                           orientation.isCompactLandscape ? 'px-2 py-0.5 text-[11px]' : 'px-2.5 py-1 text-xs'
                         } ${
                           selected
-                            ? 'bg-amber-300 text-[#3B2414] shadow-[0_2px_0_#3b2414]'
+                            ? hud.difficulty === 'HARD'
+                              ? 'bg-red-500 text-yellow-100 shadow-[0_2px_0_#3b2414]'
+                              : 'bg-amber-300 text-[#3B2414] shadow-[0_2px_0_#3b2414]'
                             : unlocked
                               ? 'bg-white text-[#3B2414] hover:bg-amber-50'
                               : 'bg-stone-200/80 text-stone-500 opacity-85 cursor-not-allowed'
@@ -793,12 +837,57 @@ export default function App() {
                       >
                         {!unlocked && <Lock className="h-3 w-3" />}
                         <span>{meta.shortName}</span>
-                        <span className="text-[10px] opacity-75 tabular-nums">
+                        <span className="text-[10px] opacity-80 tabular-nums">
                           {unlocked ? `${selfDone}/10` : `${reqDone}/10`}
                         </span>
                       </button>
                     );
                   })}
+                  {/* NORMAL / HARD Difficulty Toggle */}
+                  <div className="flex items-center overflow-hidden rounded-xl border-2 border-[#3B2414] bg-white">
+                    <button
+                      type="button"
+                      onClick={() => engineRef.current?.setDifficulty('NORMAL')}
+                      className={`font-bold whitespace-nowrap ${
+                        orientation.isCompactLandscape ? 'px-2 py-0.5 text-[10px]' : 'px-2.5 py-1 text-[11px]'
+                      } ${
+                        hud.difficulty === 'NORMAL'
+                          ? 'bg-emerald-400 text-[#3B2414]'
+                          : 'bg-white text-[#6B4423] hover:bg-amber-50'
+                      }`}
+                    >
+                      NORMAL
+                    </button>
+                    <button
+                      type="button"
+                      disabled={!hud.hardModeUnlocked}
+                      onClick={() => engineRef.current?.setDifficulty('HARD')}
+                      title={
+                        hud.hardModeUnlocked
+                          ? `Modo HARD (${totalHardDone}/30)`
+                          : `Completa los 30 niveles en Normal (${totalNormalDone}/30)`
+                      }
+                      className={`flex items-center gap-1 border-l-2 border-[#3B2414] font-extrabold whitespace-nowrap ${
+                        orientation.isCompactLandscape ? 'px-2 py-0.5 text-[10px]' : 'px-2.5 py-1 text-[11px]'
+                      } ${
+                        hud.difficulty === 'HARD'
+                          ? 'bg-gradient-to-b from-red-500 to-rose-700 text-yellow-200'
+                          : hud.hardModeUnlocked
+                            ? 'bg-rose-100 text-rose-700 hover:bg-rose-200'
+                            : 'bg-stone-200 text-stone-500 cursor-not-allowed'
+                      }`}
+                    >
+                      {hud.hardModeUnlocked ? (
+                        <Skull className="h-3 w-3" />
+                      ) : (
+                        <Lock className="h-2.5 w-2.5" />
+                      )}
+                      HARD
+                      {!hud.hardModeUnlocked && (
+                        <span className="text-[9px] tabular-nums">{totalNormalDone}/30</span>
+                      )}
+                    </button>
+                  </div>
                 </div>
 
                 {/* Primary CTAs */}
@@ -809,19 +898,25 @@ export default function App() {
                 >
                   <button
                     type="button"
-                    onClick={() => startWithMobileLandscape(hud.levelId, 'STORY')}
-                    className={`flex items-center justify-center gap-1.5 rounded-2xl border-[3px] border-[#3B2414] bg-gradient-to-b from-lime-400 to-green-600 font-display font-bold text-white game-btn-shadow whitespace-nowrap ${
+                    onClick={() => startWithMobileLandscape(hud.levelId, 'STORY', hud.difficulty)}
+                    className={`flex items-center justify-center gap-1.5 rounded-2xl border-[3px] border-[#3B2414] font-display font-bold text-white game-btn-shadow whitespace-nowrap ${
+                      hud.difficulty === 'HARD'
+                        ? 'bg-gradient-to-b from-red-500 to-rose-700'
+                        : 'bg-gradient-to-b from-lime-400 to-green-600'
+                    } ${
                       orientation.isCompactLandscape ? 'px-4 py-1.5 text-sm' : 'flex-1 px-5 py-3 text-lg sm:flex-none sm:text-xl'
                     }`}
                   >
                     <Play className={`${orientation.isCompactLandscape ? 'h-4 w-4' : 'h-5 w-5'} fill-white`} />
-                    {hud.levelIndex > 1 || (save?.completedLevels && save.completedLevels[hud.levelId])
-                      ? `Continuar · N${hud.levelIndex}`
-                      : 'Jugar'}
+                    {hud.difficulty === 'HARD'
+                      ? `HARD · N${hud.levelIndex}`
+                      : hud.levelIndex > 1 || (save?.completedLevels && save.completedLevels[hud.levelId])
+                        ? `Continuar · N${hud.levelIndex}`
+                        : 'Jugar'}
                   </button>
                   <button
                     type="button"
-                    onClick={() => startWithMobileLandscape(activeHeroMeta.firstLevelId, 'ENDLESS')}
+                    onClick={() => startWithMobileLandscape(activeHeroMeta.firstLevelId, 'ENDLESS', hud.difficulty)}
                     className={`flex items-center justify-center gap-1.5 rounded-2xl border-[3px] border-[#3B2414] bg-gradient-to-b from-amber-300 to-orange-500 font-display font-bold text-white game-btn-shadow whitespace-nowrap ${
                       orientation.isCompactLandscape ? 'px-3.5 py-1.5 text-sm' : 'px-4 py-3 text-base'
                     }`}
@@ -830,9 +925,17 @@ export default function App() {
                     Infinito
                   </button>
                 </div>
-                {(hud.levelIndex > 1 || (save?.completedLevels && Object.values(save.completedLevels).some(Boolean))) && (
-                  <p className={`font-bold text-emerald-700 ${orientation.isCompactLandscape ? 'mt-0.5 text-[10px]' : 'mt-1 text-xs'}`}>
-                    Último avance: Nivel {hud.levelIndex} · {hud.levelName}
+                {(hud.levelIndex > 1 ||
+                  hud.difficulty === 'HARD' ||
+                  (save?.completedLevels && Object.values(save.completedLevels).some(Boolean))) && (
+                  <p
+                    className={`font-bold ${
+                      hud.difficulty === 'HARD' ? 'text-rose-700' : 'text-emerald-700'
+                    } ${orientation.isCompactLandscape ? 'mt-0.5 text-[10px]' : 'mt-1 text-xs'}`}
+                  >
+                    {hud.difficulty === 'HARD'
+                      ? `Modo HARD (${totalHardDone}/30) · N${hud.levelIndex}: ${hud.levelName}`
+                      : `Último avance: Nivel ${hud.levelIndex} · ${hud.levelName}`}
                   </p>
                 )}
 
@@ -898,14 +1001,22 @@ export default function App() {
               orientation.isCompactLandscape ? 'p-3' : 'p-4 sm:p-6'
             }`}
           >
-            <div className={`flex items-center justify-between gap-2 border-b-2 border-[#3B2414]/15 ${orientation.isCompactLandscape ? 'pb-2' : 'flex-col gap-3 pb-3 sm:flex-row'}`}>
+            <div className={`flex items-center justify-between gap-2 border-b-2 ${hud.difficulty === 'HARD' ? 'border-rose-400/50' : 'border-[#3B2414]/15'} ${orientation.isCompactLandscape ? 'pb-2' : 'flex-col gap-3 pb-3 sm:flex-row'}`}>
               <div>
-                <h2 className={`font-display font-bold text-[#3B2414] leading-tight ${orientation.isCompactLandscape ? 'text-xl' : 'text-2xl sm:text-3xl'}`}>
+                <h2 className={`font-display font-bold leading-tight ${hud.difficulty === 'HARD' ? 'text-rose-700' : 'text-[#3B2414]'} ${orientation.isCompactLandscape ? 'text-xl' : 'text-2xl sm:text-3xl'}`}>
                   {activeHeroMeta.name} · {activeHeroMeta.levelRange}
+                  {hud.difficulty === 'HARD' && (
+                    <span className="ml-2 inline-flex items-center gap-1 rounded-lg border-2 border-[#3B2414] bg-gradient-to-b from-red-500 to-rose-700 px-2 py-0.5 align-middle font-sans text-xs font-extrabold text-yellow-200">
+                      <Skull className="h-3.5 w-3.5" />
+                      HARD
+                    </span>
+                  )}
                 </h2>
                 {!orientation.isCompactLandscape && (
-                  <p className="text-xs font-medium text-[#7A5230] sm:text-sm">
-                    Enemigos: {activeHeroMeta.enemySummary}
+                  <p className={`text-xs font-medium sm:text-sm ${hud.difficulty === 'HARD' ? 'text-rose-700/90' : 'text-[#7A5230]'}`}>
+                    {hud.difficulty === 'HARD'
+                      ? 'Enemigos más rápidos y jefes furiosos. Derrota al Lobo en el Nivel 30 HARD para enfrentar al Borrego Mutado de 3 Cabezas.'
+                      : `Enemigos: ${activeHeroMeta.enemySummary}`}
                   </p>
                 )}
               </div>
@@ -921,48 +1032,86 @@ export default function App() {
               </button>
             </div>
 
-            {/* Hero Tabs inside Level Select */}
-            <div className={`flex flex-wrap items-center gap-2 ${orientation.isCompactLandscape ? 'mt-2' : 'mt-3'}`}>
-              {heroIds.map((id) => {
-                const unlocked = isHeroUnlocked(id);
-                const selected = hud.hero === id;
-                const meta = HERO_META[id];
-                const selfDone = save ? getHeroCompletedCount(save, id) : 0;
-                const reqHero: HeroId | null = id === 'capibara' ? 'borrego' : id === 'cheems' ? 'capibara' : null;
-                const reqDone = save && reqHero ? getHeroCompletedCount(save, reqHero) : 0;
-                return (
-                  <button
-                    key={id}
-                    type="button"
-                    disabled={!unlocked}
-                    onClick={() => engineRef.current?.selectHero(id)}
-                    title={unlocked ? meta.levelRange : `${meta.unlockHint} (${reqDone}/10)`}
-                    className={`flex items-center gap-1.5 rounded-xl border-2 border-[#3B2414] font-bold whitespace-nowrap ${
-                      orientation.isCompactLandscape ? 'px-2.5 py-1 text-[11px]' : 'px-3.5 py-1.5 text-xs sm:text-sm'
-                    } ${
-                      selected
-                        ? 'bg-amber-300 text-[#3B2414] shadow-[0_3px_0_#3b2414]'
-                        : unlocked
-                          ? 'bg-white text-[#3B2414] hover:bg-amber-50'
-                          : 'bg-stone-200 text-stone-500 cursor-not-allowed'
-                    }`}
-                  >
-                    {!unlocked && <Lock className="h-3.5 w-3.5" />}
-                    <span>{meta.shortName}</span>
-                    <span className="text-[11px] opacity-80 tabular-nums">
-                      {unlocked ? `${selfDone}/10` : `Falta ${10 - reqDone}`}
-                    </span>
-                  </button>
-                );
-              })}
+            {/* Hero Tabs + Difficulty Toggle inside Level Select */}
+            <div className={`flex flex-wrap items-center justify-between gap-2 ${orientation.isCompactLandscape ? 'mt-2' : 'mt-3'}`}>
+              <div className="flex flex-wrap items-center gap-2">
+                {heroIds.map((id) => {
+                  const unlocked = isHeroUnlocked(id);
+                  const selected = hud.hero === id;
+                  const meta = HERO_META[id];
+                  const selfDone = save ? getHeroCompletedCount(save, id, hud.difficulty) : 0;
+                  const reqHero: HeroId | null = id === 'capibara' ? 'borrego' : id === 'cheems' ? 'capibara' : null;
+                  const reqDone = save && reqHero ? getHeroCompletedCount(save, reqHero, 'NORMAL') : 0;
+                  return (
+                    <button
+                      key={id}
+                      type="button"
+                      disabled={!unlocked}
+                      onClick={() => engineRef.current?.selectHero(id)}
+                      title={unlocked ? meta.levelRange : `${meta.unlockHint} (${reqDone}/10)`}
+                      className={`flex items-center gap-1.5 rounded-xl border-2 border-[#3B2414] font-bold whitespace-nowrap ${
+                        orientation.isCompactLandscape ? 'px-2.5 py-1 text-[11px]' : 'px-3.5 py-1.5 text-xs sm:text-sm'
+                      } ${
+                        selected
+                          ? hud.difficulty === 'HARD'
+                            ? 'bg-red-500 text-yellow-100 shadow-[0_3px_0_#3b2414]'
+                            : 'bg-amber-300 text-[#3B2414] shadow-[0_3px_0_#3b2414]'
+                          : unlocked
+                            ? 'bg-white text-[#3B2414] hover:bg-amber-50'
+                            : 'bg-stone-200 text-stone-500 cursor-not-allowed'
+                      }`}
+                    >
+                      {!unlocked && <Lock className="h-3.5 w-3.5" />}
+                      <span>{meta.shortName}</span>
+                      <span className="text-[11px] opacity-80 tabular-nums">
+                        {unlocked ? `${selfDone}/10` : `Falta ${10 - reqDone}`}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="flex items-center overflow-hidden rounded-xl border-2 border-[#3B2414] bg-white">
+                <button
+                  type="button"
+                  onClick={() => engineRef.current?.setDifficulty('NORMAL')}
+                  className={`font-bold whitespace-nowrap ${
+                    orientation.isCompactLandscape ? 'px-2.5 py-1 text-[11px]' : 'px-3 py-1.5 text-xs sm:text-sm'
+                  } ${
+                    hud.difficulty === 'NORMAL'
+                      ? 'bg-emerald-400 text-[#3B2414]'
+                      : 'bg-white text-[#6B4423] hover:bg-amber-50'
+                  }`}
+                >
+                  NORMAL ({totalNormalDone}/30)
+                </button>
+                <button
+                  type="button"
+                  disabled={!hud.hardModeUnlocked}
+                  onClick={() => engineRef.current?.setDifficulty('HARD')}
+                  className={`flex items-center gap-1 border-l-2 border-[#3B2414] font-extrabold whitespace-nowrap ${
+                    orientation.isCompactLandscape ? 'px-2.5 py-1 text-[11px]' : 'px-3 py-1.5 text-xs sm:text-sm'
+                  } ${
+                    hud.difficulty === 'HARD'
+                      ? 'bg-gradient-to-b from-red-500 to-rose-700 text-yellow-200'
+                      : hud.hardModeUnlocked
+                        ? 'bg-rose-100 text-rose-700 hover:bg-rose-200'
+                        : 'bg-stone-200 text-stone-500 cursor-not-allowed'
+                  }`}
+                >
+                  {hud.hardModeUnlocked ? <Skull className="h-3.5 w-3.5" /> : <Lock className="h-3 w-3" />}
+                  HARD ({totalHardDone}/30)
+                </button>
+              </div>
             </div>
 
             <div className={`grid grid-cols-1 gap-3 overflow-y-auto pr-1 sm:grid-cols-2 lg:grid-cols-3 ${orientation.isCompactLandscape ? 'mt-2' : 'mt-4'}`}>
               {heroLevels.map((lvl) => {
-                const stars = save?.levelStars[lvl.id] ?? 0;
-                const best = save?.levelBest[lvl.id] ?? 0;
-                const unlocked = save ? isLevelUnlocked(save, lvl.id) : lvl.index === 1;
-                const completed = save ? isLevelCompleted(save, lvl.id) : false;
+                const isHard = hud.difficulty === 'HARD';
+                const stars = isHard ? (save?.hardLevelStars[lvl.id] ?? 0) : (save?.levelStars[lvl.id] ?? 0);
+                const best = isHard ? (save?.hardLevelBest[lvl.id] ?? 0) : (save?.levelBest[lvl.id] ?? 0);
+                const unlocked = save ? isLevelUnlocked(save, lvl.id, hud.difficulty) : lvl.index === 1;
+                const completed = save ? isLevelCompleted(save, lvl.id, hud.difficulty) : false;
                 const uniqueEnemy = LEVEL_ENEMIES[lvl.id];
                 return (
                   <button
@@ -970,10 +1119,12 @@ export default function App() {
                     type="button"
                     disabled={!unlocked}
                     onClick={() => handlePlayLevel(lvl.id)}
-                    className={`group relative flex flex-col overflow-hidden rounded-2xl border-[3px] border-[#3B2414] text-left shadow-[0_4px_0_#3b2414] transition-transform ${
+                    className={`group relative flex flex-col overflow-hidden rounded-2xl border-[3px] text-left shadow-[0_4px_0_#3b2414] transition-transform ${
                       unlocked
-                        ? 'bg-white hover:-translate-y-0.5 active:translate-y-0.5'
-                        : 'bg-stone-200/90 opacity-75 cursor-not-allowed'
+                        ? isHard
+                          ? 'border-rose-700 bg-rose-50/60 hover:-translate-y-0.5 active:translate-y-0.5'
+                          : 'border-[#3B2414] bg-white hover:-translate-y-0.5 active:translate-y-0.5'
+                        : 'border-[#3B2414] bg-stone-200/90 opacity-75 cursor-not-allowed'
                     }`}
                   >
                     <div
@@ -986,6 +1137,11 @@ export default function App() {
                         <span className="font-display text-2xl font-bold text-white text-outline-sm tabular-nums">
                           {lvl.index}
                         </span>
+                        {isHard && (
+                          <span className="rounded border border-[#3B2414] bg-rose-600 px-1.5 py-0.5 text-[9px] font-extrabold text-yellow-200">
+                            HARD
+                          </span>
+                        )}
                         {!unlocked && (
                           <span className="flex items-center gap-1 rounded-lg border-2 border-[#3B2414] bg-stone-900/80 px-2 py-0.5 text-[10px] font-bold text-amber-200">
                             <Lock className="h-3 w-3" />
@@ -993,7 +1149,7 @@ export default function App() {
                           </span>
                         )}
                         {unlocked && completed && (
-                          <span className="rounded-lg border-2 border-[#3B2414] bg-emerald-400 px-1.5 py-0.5 text-[10px] font-extrabold text-[#3B2414]">
+                          <span className={`rounded-lg border-2 border-[#3B2414] px-1.5 py-0.5 text-[10px] font-extrabold ${isHard ? 'bg-yellow-300 text-rose-800' : 'bg-emerald-400 text-[#3B2414]'}`}>
                             ✓
                           </span>
                         )}
@@ -1018,12 +1174,16 @@ export default function App() {
                           {lvl.name}
                         </h3>
                         <p className="mt-1 text-xs leading-snug text-[#6B4423]">{lvl.description}</p>
-                        <p className="mt-1 text-[11px] font-bold text-amber-700">
-                          Enemigo: {uniqueEnemy.name}
+                        <p className="mt-1 text-[11px] font-bold leading-snug text-amber-700">
+                          {uniqueEnemy.ground.name} · {uniqueEnemy.flying.name}
                         </p>
                       </div>
                       <div className="mt-2 flex items-center justify-between text-xs font-bold text-[#7A5230] tabular-nums">
-                        <span className="truncate pr-2">Jefe: {BOSSES[lvl.id].name}</span>
+                        <span className="truncate pr-2">
+                          {isHard && lvl.id === 'memeland'
+                            ? 'Jefes: Lobo + Borrego 3 Cabezas'
+                            : `Jefe: ${BOSSES[lvl.id].name}`}
+                        </span>
                         <span className="whitespace-nowrap">{unlocked ? formatScore(best) : 'Bloqueado'}</span>
                       </div>
                     </div>
@@ -1162,7 +1322,7 @@ export default function App() {
                 </button>
                 <button
                   type="button"
-                  onClick={() => engineRef.current?.startRun(hud.levelId, hud.mode)}
+                  onClick={() => engineRef.current?.startRun(hud.levelId, hud.mode, hud.difficulty)}
                   className={`flex flex-1 items-center justify-center gap-2 rounded-2xl border-2 border-[#3B2414] bg-amber-200 font-display font-bold text-[#3B2414] shadow-[0_3px_0_#3b2414] ${
                     orientation.isCompactLandscape ? 'py-2 text-sm' : 'w-full py-2.5 text-base'
                   }`}
@@ -1221,8 +1381,9 @@ export default function App() {
                 >
                   {hud.screen === 'LEVEL_COMPLETE' ? '¡Nivel Completado!' : '¡Fin de la Ronda!'}
                 </h2>
-                <p className={`font-bold text-[#7A5230] ${orientation.isCompactLandscape ? 'text-xs' : 'mt-1 text-sm'}`}>
+                <p className={`font-bold ${hud.difficulty === 'HARD' ? 'text-rose-700' : 'text-[#7A5230]'} ${orientation.isCompactLandscape ? 'text-xs' : 'mt-1 text-sm'}`}>
                   {hud.levelName}
+                  {hud.difficulty === 'HARD' && ' · MODO HARD'}
                   {hud.isNewBest && ' · ¡Nuevo récord!'}
                 </p>
               </div>
@@ -1329,7 +1490,7 @@ export default function App() {
                 )}
                 <button
                   type="button"
-                  onClick={() => engineRef.current?.startRun(hud.levelId, hud.mode)}
+                  onClick={() => engineRef.current?.startRun(hud.levelId, hud.mode, hud.difficulty)}
                   className={`flex flex-1 items-center justify-center gap-2 rounded-2xl border-[3px] border-[#3B2414] font-display font-bold game-btn-shadow ${
                     orientation.isCompactLandscape ? 'py-2 text-sm' : 'w-full py-3 text-lg'
                   } ${
@@ -1342,6 +1503,18 @@ export default function App() {
                   Jugar de nuevo
                 </button>
               </div>
+              {hud.hardModeUnlocked && hud.difficulty === 'NORMAL' && (
+                <button
+                  type="button"
+                  onClick={() => startWithMobileLandscape(hud.levelId, 'STORY', 'HARD')}
+                  className={`flex w-full items-center justify-center gap-2 rounded-2xl border-[3px] border-[#3B2414] bg-gradient-to-b from-red-500 to-rose-700 font-display font-bold text-yellow-100 game-btn-shadow ${
+                    orientation.isCompactLandscape ? 'py-1.5 text-sm' : 'py-2.5 text-base'
+                  }`}
+                >
+                  <Skull className="h-4 w-4 text-yellow-200" />
+                  Volver a pasar en HARD
+                </button>
+              )}
               <div className="flex gap-2">
                 <button
                   type="button"
@@ -1409,6 +1582,24 @@ export default function App() {
             </div>
           </div>
         </div>
+      )}
+
+      {/* ENDING CUTSCENES (Normal Rescue & True Hard Mode Páramo Ending) */}
+      {hud.pendingEnding !== 'none' && (
+        <EndingCutscene
+          kind={hud.pendingEnding}
+          onClose={() => engineRef.current?.clearPendingEnding()}
+          onStartHardMode={
+            hud.hardModeUnlocked
+              ? () => {
+                  engineRef.current?.clearPendingEnding();
+                  engineRef.current?.setDifficulty('HARD');
+                  startWithMobileLandscape('meadow', 'STORY', 'HARD');
+                }
+              : undefined
+          }
+          isCompactLandscape={orientation.isCompactLandscape}
+        />
       )}
 
       {/* INTRO STORY CUTSCENE (Tap / Click / Key anywhere to skip) */}

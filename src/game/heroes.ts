@@ -592,7 +592,7 @@ export const CHEEMS_LEVELS: LevelConfig[] = [
     index: 30,
     name: 'Castillo del Bonk',
     shortName: 'Bonk',
-    description: '¡GRAN FINAL! Derrota al Mega Gato Meme y conquista los 30 niveles.',
+    description: '¡GRAN FINAL! Derrota al Lobo Secuestrador y rescata a la mamá de Borrego.',
     skyTop: '#450A0A',
     skyMid: '#991B1B',
     skyBottom: '#FDE047',
@@ -636,5 +636,5 @@ export const EXTRA_BOSSES: Record<Exclude<LevelId, 'meadow' | 'warehouse' | 'gym
   subway: { levelId: 'subway', name: 'Maquinista Felino', title: 'Expreso del Bonk', species: 'cat', maxHp: 65, bodyColor: '#EA580C', accentColor: '#FDE047', accessory: 'tie', fireInterval: 0.57, speed: 215 },
   museum: { levelId: 'museum', name: 'Curador Gato', title: 'Guardián del Meme', species: 'cat', maxHp: 68, bodyColor: '#701A75', accentColor: '#FACC15', accessory: 'crown', fireInterval: 0.55, speed: 205 },
   space: { levelId: 'space', name: 'Gato Astro-Bot', title: 'Órbita Final', species: 'cat', maxHp: 72, bodyColor: '#1E3A8A', accentColor: '#38BDF8', accessory: 'cloud', fireInterval: 0.52, speed: 220 },
-  memeland: { levelId: 'memeland', name: 'El Mega Gato Meme', title: 'JEFE SUPREMO · 30 NIVELES', species: 'cat', maxHp: 80, bodyColor: '#111827', accentColor: '#FACC15', accessory: 'crown', fireInterval: 0.48, speed: 225 },
+  memeland: { levelId: 'memeland', name: 'El Lobo Secuestrador', title: '¡Tiene a la Mamá de Borrego!', species: 'wolf', maxHp: 82, bodyColor: '#2D2B38', accentColor: '#EF4444', accessory: 'crown', fireInterval: 0.48, speed: 225 },
 };

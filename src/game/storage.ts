@@ -1,5 +1,5 @@
 import { getLevelsForHero, LEVELS } from './data';
-import type { HeroId, LevelId, SaveData } from './types';
+import type { GameDifficulty, HeroId, LevelId, SaveData } from './types';
 
 const STORAGE_KEY = 'super_borrego_save_v1';
 
@@ -19,27 +19,66 @@ const createEmptyCompletedMap = (): Record<LevelId, boolean> => {
   return map;
 };
 
-export function getHeroCompletedCount(save: SaveData, hero: HeroId): number {
-  return getLevelsForHero(hero).filter((lvl) => Boolean(save.completedLevels?.[lvl.id])).length;
+export function getHeroCompletedCount(
+  save: SaveData,
+  hero: HeroId,
+  difficulty: GameDifficulty = 'NORMAL'
+): number {
+  const map = difficulty === 'HARD' ? save.hardCompletedLevels : save.completedLevels;
+  return getLevelsForHero(hero).filter((lvl) => Boolean(map?.[lvl.id])).length;
 }
 
-export function areHeroLevelsCompleted(save: SaveData, hero: HeroId): boolean {
-  return getLevelsForHero(hero).every((lvl) => Boolean(save.completedLevels?.[lvl.id]));
+export function getTotalCompletedCount(
+  save: SaveData,
+  difficulty: GameDifficulty = 'NORMAL'
+): number {
+  const map = difficulty === 'HARD' ? save.hardCompletedLevels : save.completedLevels;
+  return LEVELS.filter((lvl) => Boolean(map?.[lvl.id])).length;
+}
+
+export function areHeroLevelsCompleted(
+  save: SaveData,
+  hero: HeroId,
+  difficulty: GameDifficulty = 'NORMAL'
+): boolean {
+  const map = difficulty === 'HARD' ? save.hardCompletedLevels : save.completedLevels;
+  return getLevelsForHero(hero).every((lvl) => Boolean(map?.[lvl.id]));
+}
+
+export function areAllNormalLevelsCompleted(save: SaveData): boolean {
+  return LEVELS.every((lvl) => Boolean(save.completedLevels?.[lvl.id]));
+}
+
+export function areAllHardLevelsCompleted(save: SaveData): boolean {
+  return LEVELS.every((lvl) => Boolean(save.hardCompletedLevels?.[lvl.id]));
 }
 
 export function isHeroUnlocked(save: SaveData, hero: HeroId): boolean {
   if (hero === 'borrego') return true;
-  if (hero === 'capibara') return areHeroLevelsCompleted(save, 'borrego');
-  return areHeroLevelsCompleted(save, 'borrego') && areHeroLevelsCompleted(save, 'capibara');
+  if (hero === 'capibara') return areHeroLevelsCompleted(save, 'borrego', 'NORMAL');
+  return areHeroLevelsCompleted(save, 'borrego', 'NORMAL') && areHeroLevelsCompleted(save, 'capibara', 'NORMAL');
 }
 
-export function isLevelCompleted(save: SaveData, levelId: LevelId): boolean {
-  return Boolean(save.completedLevels?.[levelId]);
+export function isLevelCompleted(
+  save: SaveData,
+  levelId: LevelId,
+  difficulty: GameDifficulty = 'NORMAL'
+): boolean {
+  const map = difficulty === 'HARD' ? save.hardCompletedLevels : save.completedLevels;
+  return Boolean(map?.[levelId]);
 }
 
-export function isLevelUnlocked(save: SaveData, levelId: LevelId): boolean {
+export function isLevelUnlocked(
+  save: SaveData,
+  levelId: LevelId,
+  difficulty: GameDifficulty = 'NORMAL'
+): boolean {
   const lvl = LEVELS.find((l) => l.id === levelId);
   if (!lvl) return false;
+  // Once Hard Mode is unlocked (all 30 Normal levels completed), all 30 levels can be replayed in HARD!
+  if (difficulty === 'HARD') {
+    return Boolean(save.hardModeUnlocked || areAllNormalLevelsCompleted(save));
+  }
   if (!isHeroUnlocked(save, lvl.hero)) return false;
   const heroLevels = getLevelsForHero(lvl.hero);
   const idxInHero = heroLevels.findIndex((l) => l.id === levelId);
@@ -47,11 +86,19 @@ export function isLevelUnlocked(save: SaveData, levelId: LevelId): boolean {
   return Boolean(save.completedLevels?.[heroLevels[idxInHero - 1].id]);
 }
 
-export function getFurthestUnlockedLevelId(save: SaveData, hero: HeroId): LevelId {
+export function getFurthestUnlockedLevelId(
+  save: SaveData,
+  hero: HeroId,
+  difficulty: GameDifficulty = 'NORMAL'
+): LevelId {
   const heroLevels = getLevelsForHero(hero);
+  if (difficulty === 'HARD') {
+    const firstIncomplete = heroLevels.find((l) => !save.hardCompletedLevels?.[l.id]);
+    return (firstIncomplete ?? heroLevels[heroLevels.length - 1]).id;
+  }
   let furthest = heroLevels[0].id;
   for (const lvl of heroLevels) {
-    if (isLevelUnlocked(save, lvl.id)) {
+    if (isLevelUnlocked(save, lvl.id, 'NORMAL')) {
       furthest = lvl.id;
     } else {
       break;
@@ -72,10 +119,16 @@ export const defaultSaveData = (): SaveData => ({
   levelBest: createEmptyLevelMap(),
   levelStars: createEmptyLevelMap(),
   completedLevels: createEmptyCompletedMap(),
+  hardLevelBest: createEmptyLevelMap(),
+  hardLevelStars: createEmptyLevelMap(),
+  hardCompletedLevels: createEmptyCompletedMap(),
+  hardModeUnlocked: false,
+  trueEndingUnlocked: false,
   soundOn: true,
   musicOn: true,
   selectedHero: 'borrego',
   lastLevelId: 'meadow',
+  selectedDifficulty: 'NORMAL',
   unlockedCapibara: false,
   unlockedCheems: false,
 });
@@ -90,26 +143,41 @@ export function loadSaveData(): SaveData {
       ...base.completedLevels,
       ...(parsed.completedLevels ?? {}),
     };
-    // Enforce strict sequential progression: hero unlocks ALWAYS derive from completing all 10 levels!
+    const hardCompletedLevels: Record<LevelId, boolean> = {
+      ...base.hardCompletedLevels,
+      ...(parsed.hardCompletedLevels ?? {}),
+    };
     const normalized: SaveData = {
       ...base,
       ...parsed,
       levelBest: { ...base.levelBest, ...(parsed.levelBest ?? {}) },
       levelStars: { ...base.levelStars, ...(parsed.levelStars ?? {}) },
       completedLevels,
+      hardLevelBest: { ...base.hardLevelBest, ...(parsed.hardLevelBest ?? {}) },
+      hardLevelStars: { ...base.hardLevelStars, ...(parsed.hardLevelStars ?? {}) },
+      hardCompletedLevels,
       unlockedCapibara: false,
       unlockedCheems: false,
+      hardModeUnlocked: false,
+      trueEndingUnlocked: false,
     };
     normalized.unlockedCapibara = isHeroUnlocked(normalized, 'capibara');
     normalized.unlockedCheems = isHeroUnlocked(normalized, 'cheems');
+    normalized.hardModeUnlocked = areAllNormalLevelsCompleted(normalized);
+    normalized.trueEndingUnlocked = areAllHardLevelsCompleted(normalized);
+
+    if (normalized.selectedDifficulty === 'HARD' && !normalized.hardModeUnlocked) {
+      normalized.selectedDifficulty = 'NORMAL';
+    }
     if (normalized.selectedHero === 'capibara' && !normalized.unlockedCapibara) {
       normalized.selectedHero = 'borrego';
     }
     if (normalized.selectedHero === 'cheems' && !normalized.unlockedCheems) {
       normalized.selectedHero = normalized.unlockedCapibara ? 'capibara' : 'borrego';
     }
-    if (!normalized.lastLevelId || !isLevelUnlocked(normalized, normalized.lastLevelId)) {
-      normalized.lastLevelId = getFurthestUnlockedLevelId(normalized, normalized.selectedHero);
+    const diff = normalized.selectedDifficulty ?? 'NORMAL';
+    if (!normalized.lastLevelId || !isLevelUnlocked(normalized, normalized.lastLevelId, diff)) {
+      normalized.lastLevelId = getFurthestUnlockedLevelId(normalized, normalized.selectedHero, diff);
     } else {
       const lastLvl = LEVELS.find((l) => l.id === normalized.lastLevelId);
       if (lastLvl) {

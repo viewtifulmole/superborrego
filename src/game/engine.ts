@@ -1,8 +1,10 @@
 import { sound } from './audio';
-import { getBossConfig, getHeroPhaseConfig, getLevelConfig, getPhaseConfig, HERO_META, LEVELS } from './data';
+import { getBossConfig, getHeroPhaseConfig, getLevelConfig, getPhaseConfig, HERO_META, HYDRA_SHEEP_BOSS, LEVELS } from './data';
 import { getLevelEnemySpec } from './levelEnemies';
 import { renderGameWorld } from './renderer';
 import {
+  areAllHardLevelsCompleted,
+  areAllNormalLevelsCompleted,
   getFurthestUnlockedLevelId,
   getHeroCompletedCount,
   isHeroUnlocked,
@@ -11,10 +13,13 @@ import {
   writeSaveData,
 } from './storage';
 import type {
+  BossConfig,
   BossState,
   Collectible,
+  EndingKind,
   Enemy,
   FloatingText,
+  GameDifficulty,
   GameMode,
   GameScreen,
   GroundHazard,
@@ -58,6 +63,9 @@ export class SuperBorregoEngine {
 
   private screen: GameScreen = 'TITLE_MENU';
   private mode: GameMode = 'STORY';
+  private difficulty: GameDifficulty = 'NORMAL';
+  private hydraSpawned = false;
+  private pendingEnding: EndingKind = 'none';
   private hero: HeroId = 'borrego';
   private newlyUnlockedHero: HeroId | null = null;
   private level: LevelConfig = LEVELS[0];
@@ -79,6 +87,7 @@ export class SuperBorregoEngine {
   private bossItemTimer = 4.5;
   private bossHazardTimer = 4.2;
   private nextEntityId = 1;
+  private lastSpawnedWasFlying = false;
   private finishX: number | null = null;
   private endlessStageIndex = 0;
   private endlessNextSwitch = 1800;
@@ -112,18 +121,22 @@ export class SuperBorregoEngine {
     this.save = loadSaveData();
     this.save.unlockedCapibara = isHeroUnlocked(this.save, 'capibara');
     this.save.unlockedCheems = isHeroUnlocked(this.save, 'cheems');
+    this.save.hardModeUnlocked = areAllNormalLevelsCompleted(this.save);
+    this.save.trueEndingUnlocked = areAllHardLevelsCompleted(this.save);
+    this.difficulty = this.save.selectedDifficulty === 'HARD' && this.save.hardModeUnlocked ? 'HARD' : 'NORMAL';
     this.hero = this.save.selectedHero || 'borrego';
     if (!isHeroUnlocked(this.save, this.hero)) {
       this.hero = this.save.unlockedCapibara ? 'capibara' : 'borrego';
     }
     const resumeId =
-      this.save.lastLevelId && isLevelUnlocked(this.save, this.save.lastLevelId)
+      this.save.lastLevelId && isLevelUnlocked(this.save, this.save.lastLevelId, this.difficulty)
         ? this.save.lastLevelId
-        : getFurthestUnlockedLevelId(this.save, this.hero);
+        : getFurthestUnlockedLevelId(this.save, this.hero, this.difficulty);
     this.level = getLevelConfig(resumeId);
     this.hero = this.level.hero;
     this.save.selectedHero = this.hero;
     this.save.lastLevelId = this.level.id;
+    this.save.selectedDifficulty = this.difficulty;
     sound.setSoundEnabled(this.save.soundOn);
     sound.setMusicEnabled(this.save.musicOn);
 
@@ -246,12 +259,15 @@ export class SuperBorregoEngine {
       levelBest: { ...this.save.levelBest },
       levelStars: { ...this.save.levelStars },
       completedLevels: { ...this.save.completedLevels },
+      hardLevelBest: { ...this.save.hardLevelBest },
+      hardLevelStars: { ...this.save.hardLevelStars },
+      hardCompletedLevels: { ...this.save.hardCompletedLevels },
     };
   }
 
   setScreen(screen: GameScreen) {
     this.screen = screen;
-    if (screen === 'TITLE_MENU' && this.save.lastLevelId && isLevelUnlocked(this.save, this.save.lastLevelId)) {
+    if (screen === 'TITLE_MENU' && this.save.lastLevelId && isLevelUnlocked(this.save, this.save.lastLevelId, this.difficulty)) {
       const lastLvl = getLevelConfig(this.save.lastLevelId);
       this.level = lastLvl;
       this.hero = lastLvl.hero;
@@ -262,12 +278,41 @@ export class SuperBorregoEngine {
     this.emitHud();
   }
 
+  setDifficulty(diff: GameDifficulty) {
+    if (diff === 'HARD' && !this.save.hardModeUnlocked) return;
+    this.difficulty = diff;
+    this.save.selectedDifficulty = diff;
+    if (!isLevelUnlocked(this.save, this.level.id, diff)) {
+      this.level = getLevelConfig(getFurthestUnlockedLevelId(this.save, this.hero, diff));
+    } else if (diff === 'HARD') {
+      this.level = getLevelConfig(getFurthestUnlockedLevelId(this.save, this.hero, diff));
+    }
+    this.hero = this.level.hero;
+    this.player.hero = this.hero;
+    this.save.selectedHero = this.hero;
+    this.save.lastLevelId = this.level.id;
+    writeSaveData(this.save);
+    this.emitHud();
+  }
+
+  clearPendingEnding() {
+    this.pendingEnding = 'none';
+    this.emitHud();
+  }
+
+  replayEnding(kind: Exclude<EndingKind, 'none'>) {
+    if (kind === 'normal_rescue' && !this.save.hardModeUnlocked) return;
+    if (kind === 'hard_true' && !this.save.trueEndingUnlocked) return;
+    this.pendingEnding = kind;
+    this.emitHud();
+  }
+
   selectHero(hero: HeroId) {
     if (!isHeroUnlocked(this.save, hero)) return;
     this.hero = hero;
     this.player.hero = hero;
     this.save.selectedHero = hero;
-    const resumeId = getFurthestUnlockedLevelId(this.save, hero);
+    const resumeId = getFurthestUnlockedLevelId(this.save, hero, this.difficulty);
     this.level = getLevelConfig(resumeId);
     this.save.lastLevelId = this.level.id;
     writeSaveData(this.save);
@@ -275,7 +320,7 @@ export class SuperBorregoEngine {
   }
 
   selectLevel(levelId: LevelId) {
-    if (!isLevelUnlocked(this.save, levelId)) return;
+    if (!isLevelUnlocked(this.save, levelId, this.difficulty)) return;
     const lvl = getLevelConfig(levelId);
     this.level = lvl;
     this.hero = lvl.hero;
@@ -308,11 +353,17 @@ export class SuperBorregoEngine {
     this.emitHud();
   }
 
-  startRun(levelId?: LevelId, mode?: GameMode) {
+  startRun(levelId?: LevelId, mode?: GameMode, difficulty?: GameDifficulty) {
     sound.unlock();
     const effectiveMode = mode ?? this.mode;
+    const requestedDiff = difficulty ?? this.difficulty;
+    const effectiveDiff: GameDifficulty =
+      requestedDiff === 'HARD' && this.save.hardModeUnlocked ? 'HARD' : 'NORMAL';
+    this.difficulty = effectiveDiff;
+    this.save.selectedDifficulty = effectiveDiff;
+
     if (levelId) {
-      if (effectiveMode === 'STORY' && !isLevelUnlocked(this.save, levelId)) {
+      if (effectiveMode === 'STORY' && !isLevelUnlocked(this.save, levelId, effectiveDiff)) {
         return;
       }
       const nextLvl = getLevelConfig(levelId);
@@ -322,8 +373,8 @@ export class SuperBorregoEngine {
       this.level = nextLvl;
       this.hero = nextLvl.hero;
       this.save.selectedHero = nextLvl.hero;
-    } else if (effectiveMode === 'STORY' && !isLevelUnlocked(this.save, this.level.id)) {
-      this.level = getLevelConfig(getFurthestUnlockedLevelId(this.save, this.hero));
+    } else if (effectiveMode === 'STORY' && !isLevelUnlocked(this.save, this.level.id, effectiveDiff)) {
+      this.level = getLevelConfig(getFurthestUnlockedLevelId(this.save, this.hero, effectiveDiff));
     }
     if (effectiveMode === 'STORY') {
       this.save.lastLevelId = this.level.id;
@@ -331,6 +382,8 @@ export class SuperBorregoEngine {
     }
     if (mode) this.mode = mode;
     this.newlyUnlockedHero = null;
+    this.hydraSpawned = false;
+    this.pendingEnding = 'none';
 
     this.screen = 'PLAYING';
     this.scroll = 0;
@@ -680,15 +733,15 @@ export class SuperBorregoEngine {
   nextLevel() {
     const nextIdx = this.level.index % LEVELS.length;
     const candidate = LEVELS[nextIdx];
-    if (isLevelUnlocked(this.save, candidate.id)) {
-      this.startRun(candidate.id, 'STORY');
+    if (isLevelUnlocked(this.save, candidate.id, this.difficulty)) {
+      this.startRun(candidate.id, 'STORY', this.difficulty);
       return;
     }
-    // Find first incomplete unlocked level across the player's available worlds
+    const completedMap = this.difficulty === 'HARD' ? this.save.hardCompletedLevels : this.save.completedLevels;
     const fallback =
-      LEVELS.find((l) => isLevelUnlocked(this.save, l.id) && !this.save.completedLevels[l.id]) ??
+      LEVELS.find((l) => isLevelUnlocked(this.save, l.id, this.difficulty) && !completedMap[l.id]) ??
       getLevelConfig(HERO_META[this.hero].firstLevelId);
-    this.startRun(fallback.id, 'STORY');
+    this.startRun(fallback.id, 'STORY', this.difficulty);
   }
 
   private showBanner(text: string, sub: string | null, color: string, duration = 2.1) {
@@ -714,14 +767,15 @@ export class SuperBorregoEngine {
   }
 
   private getCurrentSpeed(): number {
+    const hardMult = this.difficulty === 'HARD' ? 1.26 : 1;
     if (this.boss && this.boss.active) {
-      return this.level.baseSpeed * 0.62;
+      return this.level.baseSpeed * 0.62 * (this.difficulty === 'HARD' ? 1.12 : 1);
     }
     const progress =
       this.mode === 'STORY'
         ? Math.min(1, this.distance / this.level.distanceGoal)
         : Math.min(1, this.distance / 4200);
-    let speed = this.level.baseSpeed + (this.level.maxSpeed - this.level.baseSpeed) * progress;
+    let speed = (this.level.baseSpeed + (this.level.maxSpeed - this.level.baseSpeed) * progress) * hardMult;
     if (this.player.ramTimer > 0) {
       speed += getPhaseConfig(this.player.phase).ramSpeedBonus;
     }
@@ -731,21 +785,31 @@ export class SuperBorregoEngine {
     return speed;
   }
 
-  private spawnBoss() {
-    const cfg = getBossConfig(this.level.id);
+  private spawnBoss(overrideCfg?: BossConfig) {
+    const baseCfg = overrideCfg ?? getBossConfig(this.level.id);
+    const isHardScale = this.difficulty === 'HARD' && !overrideCfg;
+    const cfg: BossConfig = isHardScale
+      ? {
+          ...baseCfg,
+          maxHp: Math.round(baseCfg.maxHp * 1.45),
+          fireInterval: Math.max(0.32, baseCfg.fireInterval * 0.72),
+          speed: Math.round(baseCfg.speed * 1.2),
+        }
+      : baseCfg;
+    const isHydra = cfg.species === 'hydra_sheep';
     this.boss = {
       active: true,
       config: cfg,
-      x: this.viewW + 140,
-      y: GROUND_Y - 150,
-      baseY: GROUND_Y - 150,
-      w: 118,
-      h: 98,
+      x: this.viewW + 150,
+      y: GROUND_Y - (isHydra ? 165 : 150),
+      baseY: GROUND_Y - (isHydra ? 165 : 150),
+      w: isHydra ? 156 : 118,
+      h: isHydra ? 132 : 98,
       hp: cfg.maxHp,
       maxHp: cfg.maxHp,
       vy: 0,
       phase: 1,
-      fireTimer: 1.5,
+      fireTimer: isHydra ? 1.1 : 1.5,
       moveTimer: 0,
       hitFlash: 0,
       entering: true,
@@ -757,15 +821,21 @@ export class SuperBorregoEngine {
     this.obstacles = [];
     this.hazards = [];
     this.enemies = [];
-    this.bossItemTimer = 3.2;
+    this.projectiles = [];
+    this.bossItemTimer = isHydra ? 2.6 : 3.2;
     this.bossHazardTimer = 3.8;
 
     // Give a small spit ammo refill so player can start blasting right away!
-    this.player.spitAmmo = Math.max(this.player.spitAmmo, 6);
+    this.player.spitAmmo = Math.max(this.player.spitAmmo, isHydra ? 12 : 6);
 
     sound.playBossAlert();
-    this.shakeMag = 10;
-    this.showBanner('¡JEFE FINAL!', `${cfg.name.toUpperCase()} · ${cfg.title}`, '#F87171', 2.8);
+    this.shakeMag = isHydra ? 16 : 10;
+    this.showBanner(
+      isHydra ? '¡JEFE SECRETO HARD!' : this.difficulty === 'HARD' ? '¡JEFE MODO HARD!' : '¡JEFE FINAL!',
+      `${cfg.name.toUpperCase()} · ${cfg.title}`,
+      isHydra ? '#84CC16' : '#F87171',
+      isHydra ? 3.6 : 2.8
+    );
     this.emitHud();
   }
 
@@ -920,7 +990,9 @@ export class SuperBorregoEngine {
       if (this.spawnTimer <= 0) {
         this.spawnPattern();
         const speedFactor = this.level.baseSpeed / Math.max(250, speed);
-        this.spawnTimer = this.level.spawnInterval * (0.8 + Math.random() * 0.32) * Math.max(0.62, speedFactor);
+        const hardSpawnMult = this.difficulty === 'HARD' ? 0.76 : 1;
+        this.spawnTimer =
+          this.level.spawnInterval * hardSpawnMult * (0.8 + Math.random() * 0.32) * Math.max(0.62, speedFactor);
       }
     } else {
       // Spawn helpful pickups during the Boss Duel!
@@ -970,6 +1042,20 @@ export class SuperBorregoEngine {
           this.save.totalBossesDefeated++;
           this.showBanner('¡JEFE DERROTADO!', `SIGUIENTE: ${this.level.name.toUpperCase()}`, '#FDE047', 2.8);
           sound.playLevelComplete();
+        } else if (
+          this.difficulty === 'HARD' &&
+          this.level.id === 'memeland' &&
+          !this.hydraSpawned &&
+          b.config.species === 'wolf'
+        ) {
+          // Secret Hard Mode Mega Final Boss right after defeating El Lobo!
+          this.hydraSpawned = true;
+          this.score += 1500;
+          this.save.totalBossesDefeated++;
+          this.player.hearts = Math.min(this.player.maxHearts, this.player.hearts + 1);
+          this.player.invulnTimer = Math.max(this.player.invulnTimer, 1.4);
+          this.spawnStarBurst(b.x, b.y, '#84CC16', 32);
+          this.spawnBoss(HYDRA_SHEEP_BOSS);
         } else {
           this.completeLevel();
         }
@@ -1000,6 +1086,8 @@ export class SuperBorregoEngine {
     b.fireTimer -= dt;
     if (b.fireTimer <= 0) {
       b.attackCount++;
+      const isHydra = b.config.species === 'hydra_sheep';
+      const isHard = this.difficulty === 'HARD';
       const interval = b.config.fireInterval * (b.phase === 2 ? 0.72 : 1);
       b.fireTimer = interval;
 
@@ -1008,12 +1096,14 @@ export class SuperBorregoEngine {
       const aimX = this.player.x - b.x;
       const aimY = this.player.y - b.y;
       const len = Math.max(1, Math.hypot(aimX, aimY));
-      const baseSpeed = b.phase === 2 ? 430 : 355;
+      const baseSpeed = (b.phase === 2 ? 430 : 355) * (isHard ? 1.15 : 1) * (isHydra ? 1.1 : 1);
 
       const isGrill = b.config.species === 'grill';
-      const normalPool: ShotStyle[] = isGrill
-        ? ['fireball', 'chile', 'fork', 'fireball']
-        : ['spiky', 'chile', 'bone', 'fork', 'taco', 'fireball'];
+      const normalPool: ShotStyle[] = isHydra
+        ? ['fireball', 'spiky', 'fireball', 'chile']
+        : isGrill
+          ? ['fireball', 'chile', 'fork', 'fireball']
+          : ['spiky', 'chile', 'bone', 'fork', 'taco', 'fireball'];
       const pickNormal = (): ShotStyle => normalPool[Math.floor(Math.random() * normalPool.length)];
       const parryStyle: ShotStyle = isGrill || this.level.id === 'restaurant' || Math.random() < 0.45 ? 'bbq_sauce' : 'spiky';
 
@@ -1032,17 +1122,33 @@ export class SuperBorregoEngine {
           life: 5,
           parried: false,
         });
-        // Enraged Phase 2 also adds a flanking shot alongside the parry orb/bottle!
-        if (b.phase === 2) {
+        // Enraged Phase 2 / Hard / Hydra also adds flanking shots alongside the parry orb!
+        if (b.phase === 2 || isHard || isHydra) {
           this.projectiles.push({
             id: this.nextEntityId++,
             owner: 'enemy',
             kind: 'enemy_shot',
             shotStyle: pickNormal(),
             x: b.x - 46,
-            y: b.y - 18,
-            vx: -baseSpeed * 0.9,
+            y: b.y - 20,
+            vx: -baseSpeed * 0.92,
             vy: -135,
+            r: 13,
+            damage: 1,
+            life: 5,
+            parried: false,
+          });
+        }
+        if (isHydra) {
+          this.projectiles.push({
+            id: this.nextEntityId++,
+            owner: 'enemy',
+            kind: 'enemy_shot',
+            shotStyle: 'fireball',
+            x: b.x - 46,
+            y: b.y + 24,
+            vx: -baseSpeed * 0.92,
+            vy: 135,
             r: 13,
             damage: 1,
             life: 5,
@@ -1065,17 +1171,17 @@ export class SuperBorregoEngine {
           parried: false,
         });
 
-        // Second angled shot for aggressive bosses!
-        if (b.phase === 2 || b.attackCount % 3 === 1) {
+        // Second angled shot for aggressive bosses & Hard Mode!
+        if (b.phase === 2 || isHard || isHydra || b.attackCount % 3 === 1) {
           this.projectiles.push({
             id: this.nextEntityId++,
             owner: 'enemy',
             kind: 'enemy_shot',
             shotStyle: pickNormal(),
             x: b.x - 48,
-            y: b.y - 10,
+            y: b.y - 12,
             vx: -baseSpeed * 0.95,
-            vy: b.phase === 2 ? -115 : -80,
+            vy: b.phase === 2 || isHydra ? -120 : -85,
             r: 13,
             damage: 1,
             life: 5,
@@ -1083,17 +1189,17 @@ export class SuperBorregoEngine {
           });
         }
 
-        // Phase 2 triple fan burst!
-        if (b.phase === 2 && b.attackCount % 4 === 3) {
+        // Triple fan burst (3 heads for Hydra, or Phase 2 fury)!
+        if (isHydra || (b.phase === 2 && (isHard || b.attackCount % 4 === 3))) {
           this.projectiles.push({
             id: this.nextEntityId++,
             owner: 'enemy',
             kind: 'enemy_shot',
             shotStyle: pickNormal(),
             x: b.x - 48,
-            y: b.y + 18,
+            y: b.y + 22,
             vx: -baseSpeed * 0.92,
-            vy: 115,
+            vy: isHydra ? 130 : 115,
             r: 13,
             damage: 1,
             life: 5,
@@ -1509,9 +1615,12 @@ export class SuperBorregoEngine {
       });
     }
 
-    // Spawn the level's UNIQUE signature enemy (30 distinct enemies across levels 1–30!)
-    if (Math.random() < this.level.enemyChance) {
-      const spec = getLevelEnemySpec(this.level.id);
+    // Spawn BOTH a unique ground AND a unique flying enemy tailored to this level (60 unique total!)
+    const effectiveEnemyChance = Math.min(0.99, this.level.enemyChance + (this.difficulty === 'HARD' ? 0.14 : 0));
+    if (Math.random() < effectiveEnemyChance) {
+      const wantFlying = Math.random() < 0.8 ? !this.lastSpawnedWasFlying : this.lastSpawnedWasFlying;
+      this.lastSpawnedWasFlying = wantFlying;
+      const spec = getLevelEnemySpec(this.level.id, wantFlying);
       const kind = spec.baseKind;
       const ex = startX + 205 + Math.random() * 85;
       const ey = spec.isFlying
@@ -2003,37 +2112,64 @@ export class SuperBorregoEngine {
 
   private completeLevel() {
     this.save.totalBossesDefeated++;
-    this.score += 1000 + this.player.hearts * 120;
-    this.save.completedLevels[this.level.id] = true;
+    this.score += (this.difficulty === 'HARD' ? 1600 : 1000) + this.player.hearts * 120;
+
+    const wasHardUnlocked = this.save.hardModeUnlocked;
+    const wasTrueEndingUnlocked = this.save.trueEndingUnlocked;
+    if (this.difficulty === 'HARD') {
+      this.save.hardCompletedLevels[this.level.id] = true;
+    } else {
+      this.save.completedLevels[this.level.id] = true;
+    }
 
     const wasCapUnlocked = this.save.unlockedCapibara;
     const wasCheemsUnlocked = this.save.unlockedCheems;
     this.save.unlockedCapibara = isHeroUnlocked(this.save, 'capibara');
     this.save.unlockedCheems = isHeroUnlocked(this.save, 'cheems');
+    this.save.hardModeUnlocked = areAllNormalLevelsCompleted(this.save);
+    this.save.trueEndingUnlocked = areAllHardLevelsCompleted(this.save);
 
     // Remember the next unlocked level as the player's resume point!
     const nextCandidate = LEVELS[this.level.index % LEVELS.length];
-    if (this.level.index < LEVELS.length && isLevelUnlocked(this.save, nextCandidate.id)) {
+    if (this.level.index < LEVELS.length && isLevelUnlocked(this.save, nextCandidate.id, this.difficulty)) {
       this.save.lastLevelId = nextCandidate.id;
       this.save.selectedHero = nextCandidate.hero;
     } else {
       this.save.lastLevelId = this.level.id;
     }
 
-    // Strictly unlock next hero only when ALL 10 levels of the previous hero are completed!
-    if (!wasCapUnlocked && this.save.unlockedCapibara) {
+    // Trigger endings!
+    if (
+      this.difficulty === 'HARD' &&
+      (this.hydraSpawned || (!wasTrueEndingUnlocked && this.save.trueEndingUnlocked))
+    ) {
+      this.pendingEnding = 'hard_true';
+      this.showBanner('¡PAZ EN EL PÁRAMO!', 'Derrotaste al Borrego Mutado de 3 Cabezas', '#FDE047', 3.6);
+    } else if (
+      this.difficulty === 'NORMAL' &&
+      (this.level.id === 'memeland' || (!wasHardUnlocked && this.save.hardModeUnlocked))
+    ) {
+      this.pendingEnding = 'normal_rescue';
+      this.showBanner(
+        '¡MAMÁ RESCATADA!',
+        this.save.hardModeUnlocked ? '¡MODO HARD DESBLOQUEADO!' : '¡Los 3 héroes vencieron al Lobo!',
+        '#F472B6',
+        3.6
+      );
+    } else if (!wasCapUnlocked && this.save.unlockedCapibara) {
+      // Strictly unlock next hero only when ALL 10 levels of the previous hero are completed!
       this.newlyUnlockedHero = 'capibara';
       this.showBanner('¡NUEVO PERSONAJE: CAPIBARA!', 'Completaste los 10 niveles de Borrego (1–10)', '#10B981', 3.4);
     } else if (!wasCheemsUnlocked && this.save.unlockedCheems) {
       this.newlyUnlockedHero = 'cheems';
       this.showBanner('¡NUEVO PERSONAJE: CHEEMS!', 'Completaste los 10 niveles de Capibara (11–20)', '#EC4899', 3.4);
-    } else if (this.level.hero === 'borrego' && !this.save.unlockedCapibara) {
-      const done = getHeroCompletedCount(this.save, 'borrego');
+    } else if (this.difficulty === 'NORMAL' && this.level.hero === 'borrego' && !this.save.unlockedCapibara) {
+      const done = getHeroCompletedCount(this.save, 'borrego', 'NORMAL');
       if (this.level.index === 10) {
         this.showBanner(`Borrego: ${done}/10 niveles`, 'Completa todos para desbloquear a Capibara', '#F59E0B', 3.0);
       }
-    } else if (this.level.hero === 'capibara' && !this.save.unlockedCheems) {
-      const done = getHeroCompletedCount(this.save, 'capibara');
+    } else if (this.difficulty === 'NORMAL' && this.level.hero === 'capibara' && !this.save.unlockedCheems) {
+      const done = getHeroCompletedCount(this.save, 'capibara', 'NORMAL');
       if (this.level.index === 20) {
         this.showBanner(`Capibara: ${done}/10 niveles`, 'Completa todos para desbloquear a Cheems', '#EC4899', 3.0);
       }
@@ -2057,13 +2193,15 @@ export class SuperBorregoEngine {
       this.save.bestScore = finalScore;
       this.isNewBest = true;
     }
-    if (finalScore > (this.save.levelBest[this.level.id] ?? 0)) {
-      this.save.levelBest[this.level.id] = finalScore;
+    const bestMap = this.difficulty === 'HARD' ? this.save.hardLevelBest : this.save.levelBest;
+    const starMap = this.difficulty === 'HARD' ? this.save.hardLevelStars : this.save.levelStars;
+    if (finalScore > (bestMap[this.level.id] ?? 0)) {
+      bestMap[this.level.id] = finalScore;
     }
 
     const stars = this.computeStars(finalScore, cleared);
-    if (stars > (this.save.levelStars[this.level.id] ?? 0)) {
-      this.save.levelStars[this.level.id] = stars;
+    if (stars > (starMap[this.level.id] ?? 0)) {
+      starMap[this.level.id] = stars;
     }
 
     writeSaveData(this.save);
@@ -2244,6 +2382,10 @@ export class SuperBorregoEngine {
     this.onHudUpdate({
       screen: this.screen,
       mode: this.mode,
+      difficulty: this.difficulty,
+      hardModeUnlocked: this.save.hardModeUnlocked,
+      trueEndingUnlocked: this.save.trueEndingUnlocked,
+      pendingEnding: this.pendingEnding,
       hero: this.hero,
       unlockedCapibara: this.save.unlockedCapibara,
       unlockedCheems: this.save.unlockedCheems,
