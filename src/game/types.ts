@@ -259,6 +259,12 @@ export interface Enemy {
   helmet: boolean;
   hopTimer: number;
   fireTimer: number;
+  variantName?: string;
+  accessory?: string;
+  accentColor?: string;
+  secondaryColor?: string;
+  hueFilter?: string;
+  shotStyle?: ShotStyle;
 }
 
 export interface Collectible {
@@ -367,9 +373,11 @@ export interface SaveData {
   totalRuns: number;
   levelBest: Record<LevelId, number>;
   levelStars: Record<LevelId, number>;
+  completedLevels: Record<LevelId, boolean>;
   soundOn: boolean;
   musicOn: boolean;
   selectedHero: HeroId;
+  lastLevelId?: LevelId;
   unlockedCapibara: boolean;
   unlockedCheems: boolean;
 }

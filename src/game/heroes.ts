@@ -52,7 +52,7 @@ export const HERO_META: Record<HeroId, HeroMeta> = {
     shortName: 'Capibara',
     mutantName: 'CAPIBARAMUTADO',
     tagline: 'Modo chill con yuzu en la cabeza. Vence caimanes, jaguares y tucanes en 10 mundos tropicales.',
-    unlockHint: 'Termina el Nivel 10 (Restaurante de Barbacoa) para desbloquear',
+    unlockHint: 'Completa los 10 niveles de Borrego (1–10) para desbloquear',
     accent: '#10B981',
     badgeBg: '#047857',
     phaseNames: [
@@ -80,7 +80,7 @@ export const HERO_META: Record<HeroId, HeroMeta> = {
     shortName: 'Cheems',
     mutantName: 'CHEEMSMUTADO',
     tagline: 'El Akita legendario del meme. Da bonk a gatos ninja, palomas y drones en 10 mundos épicos.',
-    unlockHint: 'Termina el Nivel 20 (Gran Spa Real con Capibara) para desbloquear',
+    unlockHint: 'Completa los 10 niveles de Capibara (11–20) para desbloquear',
     accent: '#EC4899',
     badgeBg: '#BE185D',
     phaseNames: [

@@ -28,9 +28,11 @@ import {
   Zap,
 } from 'lucide-react';
 import { IntroCutscene } from './components/IntroCutscene';
-import { PWAInstallButton } from './components/PWAInstallButton';
+import { PWAInstallBanner, PWAInstallButton } from './components/PWAInstallButton';
 import { BOSSES, getHeroPhases, getLevelsForHero, HERO_META } from './game/data';
 import { SuperBorregoEngine } from './game/engine';
+import { LEVEL_ENEMIES } from './game/levelEnemies';
+import { getHeroCompletedCount, isLevelCompleted, isLevelUnlocked } from './game/storage';
 import type { HeroId, HudSnapshot, LevelId, SaveData } from './game/types';
 import { useMobileOrientation } from './hooks/useMobileOrientation';
 
@@ -765,13 +767,20 @@ export default function App() {
                     const unlocked = isHeroUnlocked(id);
                     const selected = hud.hero === id;
                     const meta = HERO_META[id];
+                    const reqHero: HeroId | null = id === 'capibara' ? 'borrego' : id === 'cheems' ? 'capibara' : null;
+                    const reqDone = save && reqHero ? getHeroCompletedCount(save, reqHero) : 0;
+                    const selfDone = save ? getHeroCompletedCount(save, id) : 0;
                     return (
                       <button
                         key={id}
                         type="button"
                         disabled={!unlocked}
                         onClick={() => engineRef.current?.selectHero(id)}
-                        title={unlocked ? meta.levelRange : meta.unlockHint}
+                        title={
+                          unlocked
+                            ? `${meta.levelRange} · ${selfDone}/10 completados`
+                            : `${meta.unlockHint} (${reqDone}/10)`
+                        }
                         className={`flex items-center gap-1 rounded-xl border-2 border-[#3B2414] font-bold transition-transform whitespace-nowrap ${
                           orientation.isCompactLandscape ? 'px-2 py-0.5 text-[11px]' : 'px-2.5 py-1 text-xs'
                         } ${
@@ -783,7 +792,10 @@ export default function App() {
                         }`}
                       >
                         {!unlocked && <Lock className="h-3 w-3" />}
-                        {meta.shortName}
+                        <span>{meta.shortName}</span>
+                        <span className="text-[10px] opacity-75 tabular-nums">
+                          {unlocked ? `${selfDone}/10` : `${reqDone}/10`}
+                        </span>
                       </button>
                     );
                   })}
@@ -799,11 +811,13 @@ export default function App() {
                     type="button"
                     onClick={() => startWithMobileLandscape(hud.levelId, 'STORY')}
                     className={`flex items-center justify-center gap-1.5 rounded-2xl border-[3px] border-[#3B2414] bg-gradient-to-b from-lime-400 to-green-600 font-display font-bold text-white game-btn-shadow whitespace-nowrap ${
-                      orientation.isCompactLandscape ? 'px-5 py-1.5 text-base' : 'flex-1 px-6 py-3 text-xl sm:flex-none'
+                      orientation.isCompactLandscape ? 'px-4 py-1.5 text-sm' : 'flex-1 px-5 py-3 text-lg sm:flex-none sm:text-xl'
                     }`}
                   >
                     <Play className={`${orientation.isCompactLandscape ? 'h-4 w-4' : 'h-5 w-5'} fill-white`} />
-                    Jugar
+                    {hud.levelIndex > 1 || (save?.completedLevels && save.completedLevels[hud.levelId])
+                      ? `Continuar · N${hud.levelIndex}`
+                      : 'Jugar'}
                   </button>
                   <button
                     type="button"
@@ -816,6 +830,11 @@ export default function App() {
                     Infinito
                   </button>
                 </div>
+                {(hud.levelIndex > 1 || (save?.completedLevels && Object.values(save.completedLevels).some(Boolean))) && (
+                  <p className={`font-bold text-emerald-700 ${orientation.isCompactLandscape ? 'mt-0.5 text-[10px]' : 'mt-1 text-xs'}`}>
+                    Último avance: Nivel {hud.levelIndex} · {hud.levelName}
+                  </p>
+                )}
 
                 {/* Secondary CTAs */}
                 <div
@@ -847,8 +866,11 @@ export default function App() {
               </div>
             </div>
 
+            {/* Install legend — automatically hidden when already installed as PWA */}
+            <PWAInstallBanner compact={orientation.isCompactLandscape} />
+
             {!orientation.isCompactLandscape && (
-              <div className="mt-4 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 border-t-2 border-[#3B2414]/10 pt-3 text-xs font-semibold text-[#7A5230]">
+              <div className="mt-3 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 border-t-2 border-[#3B2414]/10 pt-2.5 text-xs font-semibold text-[#7A5230]">
                 <span>Espacio / Tocar: Saltar</span>
                 <span aria-hidden="true">·</span>
                 <span>F / X: Escupir</span>
@@ -900,18 +922,24 @@ export default function App() {
             </div>
 
             {/* Hero Tabs inside Level Select */}
-            <div className="mt-3 flex flex-wrap items-center gap-2">
+            <div className={`flex flex-wrap items-center gap-2 ${orientation.isCompactLandscape ? 'mt-2' : 'mt-3'}`}>
               {heroIds.map((id) => {
                 const unlocked = isHeroUnlocked(id);
                 const selected = hud.hero === id;
                 const meta = HERO_META[id];
+                const selfDone = save ? getHeroCompletedCount(save, id) : 0;
+                const reqHero: HeroId | null = id === 'capibara' ? 'borrego' : id === 'cheems' ? 'capibara' : null;
+                const reqDone = save && reqHero ? getHeroCompletedCount(save, reqHero) : 0;
                 return (
                   <button
                     key={id}
                     type="button"
                     disabled={!unlocked}
                     onClick={() => engineRef.current?.selectHero(id)}
-                    className={`flex items-center gap-1.5 rounded-xl border-2 border-[#3B2414] px-3.5 py-1.5 text-xs font-bold whitespace-nowrap sm:text-sm ${
+                    title={unlocked ? meta.levelRange : `${meta.unlockHint} (${reqDone}/10)`}
+                    className={`flex items-center gap-1.5 rounded-xl border-2 border-[#3B2414] font-bold whitespace-nowrap ${
+                      orientation.isCompactLandscape ? 'px-2.5 py-1 text-[11px]' : 'px-3.5 py-1.5 text-xs sm:text-sm'
+                    } ${
                       selected
                         ? 'bg-amber-300 text-[#3B2414] shadow-[0_3px_0_#3b2414]'
                         : unlocked
@@ -921,32 +949,55 @@ export default function App() {
                   >
                     {!unlocked && <Lock className="h-3.5 w-3.5" />}
                     <span>{meta.shortName}</span>
-                    <span className="text-[11px] opacity-80">({meta.levelRange.replace('Niveles ', 'N')})</span>
+                    <span className="text-[11px] opacity-80 tabular-nums">
+                      {unlocked ? `${selfDone}/10` : `Falta ${10 - reqDone}`}
+                    </span>
                   </button>
                 );
               })}
             </div>
 
-            <div className="mt-4 grid grid-cols-1 gap-3 overflow-y-auto pr-1 sm:grid-cols-2 lg:grid-cols-3">
+            <div className={`grid grid-cols-1 gap-3 overflow-y-auto pr-1 sm:grid-cols-2 lg:grid-cols-3 ${orientation.isCompactLandscape ? 'mt-2' : 'mt-4'}`}>
               {heroLevels.map((lvl) => {
                 const stars = save?.levelStars[lvl.id] ?? 0;
                 const best = save?.levelBest[lvl.id] ?? 0;
+                const unlocked = save ? isLevelUnlocked(save, lvl.id) : lvl.index === 1;
+                const completed = save ? isLevelCompleted(save, lvl.id) : false;
+                const uniqueEnemy = LEVEL_ENEMIES[lvl.id];
                 return (
                   <button
                     key={lvl.id}
                     type="button"
+                    disabled={!unlocked}
                     onClick={() => handlePlayLevel(lvl.id)}
-                    className="group flex flex-col overflow-hidden rounded-2xl border-[3px] border-[#3B2414] bg-white text-left shadow-[0_4px_0_#3b2414] transition-transform hover:-translate-y-0.5 active:translate-y-0.5"
+                    className={`group relative flex flex-col overflow-hidden rounded-2xl border-[3px] border-[#3B2414] text-left shadow-[0_4px_0_#3b2414] transition-transform ${
+                      unlocked
+                        ? 'bg-white hover:-translate-y-0.5 active:translate-y-0.5'
+                        : 'bg-stone-200/90 opacity-75 cursor-not-allowed'
+                    }`}
                   >
                     <div
-                      className="flex h-16 w-full items-center justify-between px-3.5"
+                      className={`flex h-16 w-full items-center justify-between px-3.5 ${!unlocked ? 'grayscale' : ''}`}
                       style={{
                         background: `linear-gradient(135deg, ${lvl.skyTop} 0%, ${lvl.skyMid} 60%, ${lvl.groundTop} 100%)`,
                       }}
                     >
-                      <span className="font-display text-2xl font-bold text-white text-outline-sm tabular-nums">
-                        {lvl.index}
-                      </span>
+                      <div className="flex items-center gap-2">
+                        <span className="font-display text-2xl font-bold text-white text-outline-sm tabular-nums">
+                          {lvl.index}
+                        </span>
+                        {!unlocked && (
+                          <span className="flex items-center gap-1 rounded-lg border-2 border-[#3B2414] bg-stone-900/80 px-2 py-0.5 text-[10px] font-bold text-amber-200">
+                            <Lock className="h-3 w-3" />
+                            Completa N{lvl.index - 1}
+                          </span>
+                        )}
+                        {unlocked && completed && (
+                          <span className="rounded-lg border-2 border-[#3B2414] bg-emerald-400 px-1.5 py-0.5 text-[10px] font-extrabold text-[#3B2414]">
+                            ✓
+                          </span>
+                        )}
+                      </div>
                       <div className="flex items-center gap-0.5">
                         {[1, 2, 3].map((s) => (
                           <Star
@@ -967,10 +1018,13 @@ export default function App() {
                           {lvl.name}
                         </h3>
                         <p className="mt-1 text-xs leading-snug text-[#6B4423]">{lvl.description}</p>
+                        <p className="mt-1 text-[11px] font-bold text-amber-700">
+                          Enemigo: {uniqueEnemy.name}
+                        </p>
                       </div>
-                      <div className="mt-2.5 flex items-center justify-between text-xs font-bold text-[#7A5230] tabular-nums">
+                      <div className="mt-2 flex items-center justify-between text-xs font-bold text-[#7A5230] tabular-nums">
                         <span className="truncate pr-2">Jefe: {BOSSES[lvl.id].name}</span>
-                        <span className="whitespace-nowrap">{formatScore(best)}</span>
+                        <span className="whitespace-nowrap">{unlocked ? formatScore(best) : 'Bloqueado'}</span>
                       </div>
                     </div>
                   </button>

@@ -7,6 +7,7 @@ import {
   drawExtraBoss,
   drawExtraEnemy,
 } from './heroRenderer';
+import { drawEnemyAccessory } from './levelEnemies';
 import type {
   BossState,
   Collectible,
@@ -137,11 +138,25 @@ export function renderGameWorld(rc: RenderContext) {
     drawCollectible(ctx, item, time);
   }
 
-  // Enemies
+  // Enemies (each level 1..30 renders its own unique palette + accessory!)
   for (const enemy of rc.enemies) {
     if (!enemy.alive) continue;
     if (enemy.x + enemy.w < -60 || enemy.x > w + 60) continue;
-    drawEnemy(ctx, enemy, time);
+    if (enemy.hueFilter && enemy.hueFilter !== 'none') {
+      ctx.save();
+      try {
+        ctx.filter = enemy.hueFilter;
+      } catch {
+        // Ignore unsupported canvas filter
+      }
+      drawEnemy(ctx, enemy, time);
+      ctx.restore();
+    } else {
+      drawEnemy(ctx, enemy, time);
+    }
+    if (enemy.accessory) {
+      drawEnemyAccessory(ctx, enemy, time);
+    }
   }
 
   // Final Boss!

@@ -1,12 +1,19 @@
 import { sound } from './audio';
 import { getBossConfig, getHeroPhaseConfig, getLevelConfig, getPhaseConfig, HERO_META, LEVELS } from './data';
+import { getLevelEnemySpec } from './levelEnemies';
 import { renderGameWorld } from './renderer';
-import { loadSaveData, writeSaveData } from './storage';
+import {
+  getFurthestUnlockedLevelId,
+  getHeroCompletedCount,
+  isHeroUnlocked,
+  isLevelUnlocked,
+  loadSaveData,
+  writeSaveData,
+} from './storage';
 import type {
   BossState,
   Collectible,
   Enemy,
-  EnemyKind,
   FloatingText,
   GameMode,
   GameScreen,
@@ -103,10 +110,20 @@ export class SuperBorregoEngine {
     this.onHudUpdate = onHudUpdate;
 
     this.save = loadSaveData();
+    this.save.unlockedCapibara = isHeroUnlocked(this.save, 'capibara');
+    this.save.unlockedCheems = isHeroUnlocked(this.save, 'cheems');
     this.hero = this.save.selectedHero || 'borrego';
-    if (this.hero === 'capibara' && !this.save.unlockedCapibara) this.hero = 'borrego';
-    if (this.hero === 'cheems' && !this.save.unlockedCheems) this.hero = this.save.unlockedCapibara ? 'capibara' : 'borrego';
-    this.level = getLevelConfig(HERO_META[this.hero].firstLevelId);
+    if (!isHeroUnlocked(this.save, this.hero)) {
+      this.hero = this.save.unlockedCapibara ? 'capibara' : 'borrego';
+    }
+    const resumeId =
+      this.save.lastLevelId && isLevelUnlocked(this.save, this.save.lastLevelId)
+        ? this.save.lastLevelId
+        : getFurthestUnlockedLevelId(this.save, this.hero);
+    this.level = getLevelConfig(resumeId);
+    this.hero = this.level.hero;
+    this.save.selectedHero = this.hero;
+    this.save.lastLevelId = this.level.id;
     sound.setSoundEnabled(this.save.soundOn);
     sound.setMusicEnabled(this.save.musicOn);
 
@@ -224,11 +241,21 @@ export class SuperBorregoEngine {
   }
 
   getSaveData(): SaveData {
-    return { ...this.save, levelBest: { ...this.save.levelBest }, levelStars: { ...this.save.levelStars } };
+    return {
+      ...this.save,
+      levelBest: { ...this.save.levelBest },
+      levelStars: { ...this.save.levelStars },
+      completedLevels: { ...this.save.completedLevels },
+    };
   }
 
   setScreen(screen: GameScreen) {
     this.screen = screen;
+    if (screen === 'TITLE_MENU' && this.save.lastLevelId && isLevelUnlocked(this.save, this.save.lastLevelId)) {
+      const lastLvl = getLevelConfig(this.save.lastLevelId);
+      this.level = lastLvl;
+      this.hero = lastLvl.hero;
+    }
     if (screen !== 'PLAYING') {
       sound.stopMusic();
     }
@@ -236,24 +263,25 @@ export class SuperBorregoEngine {
   }
 
   selectHero(hero: HeroId) {
-    if (hero === 'capibara' && !this.save.unlockedCapibara) return;
-    if (hero === 'cheems' && !this.save.unlockedCheems) return;
+    if (!isHeroUnlocked(this.save, hero)) return;
     this.hero = hero;
     this.player.hero = hero;
     this.save.selectedHero = hero;
-    this.level = getLevelConfig(HERO_META[hero].firstLevelId);
+    const resumeId = getFurthestUnlockedLevelId(this.save, hero);
+    this.level = getLevelConfig(resumeId);
+    this.save.lastLevelId = this.level.id;
     writeSaveData(this.save);
     this.emitHud();
   }
 
   selectLevel(levelId: LevelId) {
+    if (!isLevelUnlocked(this.save, levelId)) return;
     const lvl = getLevelConfig(levelId);
-    if (lvl.hero === 'capibara' && !this.save.unlockedCapibara) return;
-    if (lvl.hero === 'cheems' && !this.save.unlockedCheems) return;
     this.level = lvl;
     this.hero = lvl.hero;
     this.player.hero = lvl.hero;
     this.save.selectedHero = lvl.hero;
+    this.save.lastLevelId = lvl.id;
     writeSaveData(this.save);
     this.emitHud();
   }
@@ -282,11 +310,24 @@ export class SuperBorregoEngine {
 
   startRun(levelId?: LevelId, mode?: GameMode) {
     sound.unlock();
+    const effectiveMode = mode ?? this.mode;
     if (levelId) {
+      if (effectiveMode === 'STORY' && !isLevelUnlocked(this.save, levelId)) {
+        return;
+      }
       const nextLvl = getLevelConfig(levelId);
+      if (effectiveMode === 'ENDLESS' && !isHeroUnlocked(this.save, nextLvl.hero)) {
+        return;
+      }
       this.level = nextLvl;
       this.hero = nextLvl.hero;
       this.save.selectedHero = nextLvl.hero;
+    } else if (effectiveMode === 'STORY' && !isLevelUnlocked(this.save, this.level.id)) {
+      this.level = getLevelConfig(getFurthestUnlockedLevelId(this.save, this.hero));
+    }
+    if (effectiveMode === 'STORY') {
+      this.save.lastLevelId = this.level.id;
+      writeSaveData(this.save);
     }
     if (mode) this.mode = mode;
     this.newlyUnlockedHero = null;
@@ -638,7 +679,16 @@ export class SuperBorregoEngine {
 
   nextLevel() {
     const nextIdx = this.level.index % LEVELS.length;
-    this.startRun(LEVELS[nextIdx].id, 'STORY');
+    const candidate = LEVELS[nextIdx];
+    if (isLevelUnlocked(this.save, candidate.id)) {
+      this.startRun(candidate.id, 'STORY');
+      return;
+    }
+    // Find first incomplete unlocked level across the player's available worlds
+    const fallback =
+      LEVELS.find((l) => isLevelUnlocked(this.save, l.id) && !this.save.completedLevels[l.id]) ??
+      getLevelConfig(HERO_META[this.hero].firstLevelId);
+    this.startRun(fallback.id, 'STORY');
   }
 
   private showBanner(text: string, sub: string | null, color: string, duration = 2.1) {
@@ -1459,70 +1509,36 @@ export class SuperBorregoEngine {
       });
     }
 
-    // Spawn Enemies (Rats, Bats, Pigs, Wolves, Raccoons, Eagles) who fire diverse food/BBQ projectiles!
+    // Spawn the level's UNIQUE signature enemy (30 distinct enemies across levels 1–30!)
     if (Math.random() < this.level.enemyChance) {
-      let kind: EnemyKind = 'rat';
-      if (this.level.enemyPool && this.level.enemyPool.length > 0) {
-        kind = this.level.enemyPool[Math.floor(Math.random() * this.level.enemyPool.length)];
-      } else {
-        const er = Math.random();
-        const totalW =
-          this.level.ratWeight +
-          this.level.batWeight +
-          this.level.pigWeight +
-          this.level.wolfWeight +
-          this.level.raccoonWeight +
-          this.level.eagleWeight;
-        let cursor = er * Math.max(0.01, totalW);
-        if ((cursor -= this.level.ratWeight) <= 0) kind = 'rat';
-        else if ((cursor -= this.level.batWeight) <= 0) kind = 'bat';
-        else if ((cursor -= this.level.pigWeight) <= 0) kind = 'pig';
-        else if ((cursor -= this.level.wolfWeight) <= 0) kind = 'wolf';
-        else if ((cursor -= this.level.raccoonWeight) <= 0) kind = 'raccoon';
-        else kind = 'eagle';
-      }
-
+      const spec = getLevelEnemySpec(this.level.id);
+      const kind = spec.baseKind;
       const ex = startX + 205 + Math.random() * 85;
-      const isFlying =
-        kind === 'bat' || kind === 'eagle' || kind === 'toucan' || kind === 'pigeon' || kind === 'robot';
-      const ey = isFlying
+      const ey = spec.isFlying
         ? GROUND_Y - (140 + Math.random() * 125)
         : GROUND_Y - (kind === 'pig' || kind === 'wolf' || kind === 'caiman' || kind === 'jaguar' ? 24 : 18);
-      const dims: Record<EnemyKind, { w: number; h: number; vx: number }> = {
-        rat: { w: 38, h: 24, vx: 66 },
-        bat: { w: 44, h: 30, vx: 84 },
-        pig: { w: 46, h: 38, vx: 42 },
-        wolf: { w: 54, h: 38, vx: 98 },
-        raccoon: { w: 46, h: 32, vx: 58 },
-        eagle: { w: 56, h: 34, vx: 108 },
-        caiman: { w: 58, h: 32, vx: 72 },
-        toucan: { w: 52, h: 32, vx: 94 },
-        crab: { w: 46, h: 30, vx: 56 },
-        snake: { w: 52, h: 22, vx: 88 },
-        jaguar: { w: 54, h: 34, vx: 112 },
-        frog: { w: 42, h: 30, vx: 62 },
-        cat: { w: 46, h: 34, vx: 86 },
-        pigeon: { w: 44, h: 28, vx: 96 },
-        squirrel: { w: 44, h: 32, vx: 78 },
-        shiba_ninja: { w: 48, h: 36, vx: 110 },
-        robot: { w: 46, h: 34, vx: 90 },
-        hamster: { w: 40, h: 30, vx: 68 },
-      };
+
       this.enemies.push({
         id: this.nextEntityId++,
         kind,
         x: ex,
         y: ey,
         baseY: ey,
-        w: dims[kind].w,
-        h: dims[kind].h,
-        vx: dims[kind].vx,
+        w: spec.w,
+        h: spec.h,
+        vx: spec.vx,
         vy: 0,
         phase: Math.random() * Math.PI * 2,
         alive: true,
-        helmet: kind === 'pig' && this.level.index >= 3 && Math.random() < 0.5,
+        helmet: false,
         hopTimer: 0.9 + Math.random() * 0.75,
-        fireTimer: 0.25 + Math.random() * 0.45,
+        fireTimer: 0.28 + Math.random() * 0.45,
+        variantName: spec.name,
+        accessory: spec.accessory,
+        accentColor: spec.accent,
+        secondaryColor: spec.secondary,
+        hueFilter: spec.hueFilter,
+        shotStyle: spec.shotStyle,
       });
     }
   }
@@ -1703,7 +1719,7 @@ export class SuperBorregoEngine {
           ? this.level.id === 'restaurant' || e.kind === 'raccoon' || Math.random() < 0.55
             ? 'bbq_sauce'
             : 'spiky'
-          : pickStyle();
+          : e.shotStyle ?? pickStyle();
 
         this.projectiles.push({
           id: this.nextEntityId++,
@@ -1988,16 +2004,39 @@ export class SuperBorregoEngine {
   private completeLevel() {
     this.save.totalBossesDefeated++;
     this.score += 1000 + this.player.hearts * 120;
+    this.save.completedLevels[this.level.id] = true;
 
-    // Unlock next hero when beating each character's final level!
-    if (this.level.id === 'restaurant' && !this.save.unlockedCapibara) {
-      this.save.unlockedCapibara = true;
+    const wasCapUnlocked = this.save.unlockedCapibara;
+    const wasCheemsUnlocked = this.save.unlockedCheems;
+    this.save.unlockedCapibara = isHeroUnlocked(this.save, 'capibara');
+    this.save.unlockedCheems = isHeroUnlocked(this.save, 'cheems');
+
+    // Remember the next unlocked level as the player's resume point!
+    const nextCandidate = LEVELS[this.level.index % LEVELS.length];
+    if (this.level.index < LEVELS.length && isLevelUnlocked(this.save, nextCandidate.id)) {
+      this.save.lastLevelId = nextCandidate.id;
+      this.save.selectedHero = nextCandidate.hero;
+    } else {
+      this.save.lastLevelId = this.level.id;
+    }
+
+    // Strictly unlock next hero only when ALL 10 levels of the previous hero are completed!
+    if (!wasCapUnlocked && this.save.unlockedCapibara) {
       this.newlyUnlockedHero = 'capibara';
-      this.showBanner('¡NUEVO PERSONAJE: CAPIBARA!', '10 nuevos niveles desbloqueados (11–20)', '#10B981', 3.4);
-    } else if (this.level.id === 'spa_palace' && !this.save.unlockedCheems) {
-      this.save.unlockedCheems = true;
+      this.showBanner('¡NUEVO PERSONAJE: CAPIBARA!', 'Completaste los 10 niveles de Borrego (1–10)', '#10B981', 3.4);
+    } else if (!wasCheemsUnlocked && this.save.unlockedCheems) {
       this.newlyUnlockedHero = 'cheems';
-      this.showBanner('¡NUEVO PERSONAJE: CHEEMS!', '10 nuevos niveles desbloqueados (21–30)', '#EC4899', 3.4);
+      this.showBanner('¡NUEVO PERSONAJE: CHEEMS!', 'Completaste los 10 niveles de Capibara (11–20)', '#EC4899', 3.4);
+    } else if (this.level.hero === 'borrego' && !this.save.unlockedCapibara) {
+      const done = getHeroCompletedCount(this.save, 'borrego');
+      if (this.level.index === 10) {
+        this.showBanner(`Borrego: ${done}/10 niveles`, 'Completa todos para desbloquear a Capibara', '#F59E0B', 3.0);
+      }
+    } else if (this.level.hero === 'capibara' && !this.save.unlockedCheems) {
+      const done = getHeroCompletedCount(this.save, 'capibara');
+      if (this.level.index === 20) {
+        this.showBanner(`Capibara: ${done}/10 niveles`, 'Completa todos para desbloquear a Cheems', '#EC4899', 3.0);
+      }
     }
 
     sound.playLevelComplete();

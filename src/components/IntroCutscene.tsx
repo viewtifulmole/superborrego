@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useRef } from 'react';
 import { FastForward } from 'lucide-react';
 import { sound } from '../game/audio';
 
@@ -6,7 +6,7 @@ const INK = '#3B2414';
 const VIRTUAL_W = 960;
 const VIRTUAL_H = 540;
 const GROUND_Y = 448;
-const DURATION = 14.0;
+const DURATION = 16.8;
 
 interface IntroCutsceneProps {
   onComplete: () => void;
@@ -22,48 +22,8 @@ interface Spark {
   color: string;
   life: number;
   maxLife: number;
-  shape: 'star' | 'circle' | 'heart' | 'ring';
+  shape: 'star' | 'circle' | 'heart' | 'ring' | 'wood';
 }
-
-interface CaptionBeat {
-  start: number;
-  end: number;
-  text: string;
-  accent: string;
-}
-
-const CAPTIONS: CaptionBeat[] = [
-  {
-    start: 0.0,
-    end: 2.8,
-    text: 'Un día feliz en la pradera, Borrego y su mamá vivían en paz...',
-    accent: '#FEF08A',
-  },
-  {
-    start: 2.8,
-    end: 5.9,
-    text: '¡Hasta que el Lobo Malvado robó a su mamá para la barbacoa!',
-    accent: '#FCA5A5',
-  },
-  {
-    start: 5.9,
-    end: 8.2,
-    text: 'Y lanzó un rayo de poder para detener al pequeño borrego...',
-    accent: '#F9A8D4',
-  },
-  {
-    start: 8.2,
-    end: 11.4,
-    text: '¡Borrego brincó e hizo PARRY para regresar todo el poder!',
-    accent: '#67E8F9',
-  },
-  {
-    start: 11.4,
-    end: 14.0,
-    text: '¡Ahora deberá superar 30 niveles, crecer y rescatar a su mamá!',
-    accent: '#FDE047',
-  },
-];
 
 function clamp01(v: number): number {
   return Math.max(0, Math.min(1, v));
@@ -99,12 +59,28 @@ function lerpHex(hexA: string, hexB: string, t: number): string {
   return `rgb(${r},${g},${bl})`;
 }
 
-export const IntroCutscene: React.FC<IntroCutsceneProps> = ({ onComplete, isCompactLandscape }) => {
+function roundedRect(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  r: number
+) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
+}
+
+export const IntroCutscene: React.FC<IntroCutsceneProps> = ({ onComplete }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const progressBarRef = useRef<HTMLDivElement | null>(null);
   const onCompleteRef = useRef(onComplete);
   const completedRef = useRef(false);
-  const [captionIndex, setCaptionIndex] = useState(0);
 
   useEffect(() => {
     onCompleteRef.current = onComplete;
@@ -121,7 +97,6 @@ export const IntroCutscene: React.FC<IntroCutsceneProps> = ({ onComplete, isComp
     onCompleteRef.current();
   };
 
-  // Allow skipping with Space / Enter / Escape (attached once)
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.code === 'Space' || e.code === 'Enter' || e.code === 'Escape') {
@@ -143,7 +118,6 @@ export const IntroCutscene: React.FC<IntroCutsceneProps> = ({ onComplete, isComp
     let rafId = 0;
     let lastTs = performance.now();
     let elapsed = 0;
-    let lastCaptionIdx = -1;
     let hitstop = 0;
     const fired = new Set<string>();
     const sparks: Spark[] = [];
@@ -179,11 +153,25 @@ export const IntroCutscene: React.FC<IntroCutsceneProps> = ({ onComplete, isComp
           vy: Math.sin(a) * sp - 40,
           size: shape === 'heart' ? 10 : 7 + Math.random() * 8,
           color,
-          life: 0.6 + Math.random() * 0.35,
-          maxLife: 0.95,
+          life: 0.55 + Math.random() * 0.35,
+          maxLife: 0.9,
           shape,
         });
       }
+    };
+
+    const spawnRing = (x: number, y: number, color: string, size = 20) => {
+      sparks.push({
+        x,
+        y,
+        vx: 0,
+        vy: 0,
+        size,
+        color,
+        life: 0.45,
+        maxLife: 0.45,
+        shape: 'ring',
+      });
     };
 
     const drawHeart = (x: number, y: number, s: number, fill: string) => {
@@ -224,6 +212,36 @@ export const IntroCutscene: React.FC<IntroCutsceneProps> = ({ onComplete, isComp
       ctx.restore();
     };
 
+    // Upper-sky comic badge — ALWAYS high above the action, never covers the Borrego!
+    const drawSkyBadge = (title: string, subtitle: string, accent: string, popT = 1) => {
+      const sc = 0.78 + easeOutCubic(popT) * 0.22;
+      ctx.save();
+      ctx.translate(VIRTUAL_W / 2, 76);
+      ctx.scale(sc, sc);
+      ctx.font = 'bold 28px Fredoka, sans-serif';
+      const tw = ctx.measureText(title).width;
+      ctx.font = 'bold 15px Fredoka, sans-serif';
+      const sw = ctx.measureText(subtitle).width;
+      const bw = Math.max(260, Math.max(tw, sw) + 56);
+      const bh = 62;
+      ctx.fillStyle = 'rgba(42, 31, 22, 0.88)';
+      ctx.strokeStyle = accent;
+      ctx.lineWidth = 3.5;
+      roundedRect(ctx, -bw / 2, -bh / 2, bw, bh, 18);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.font = 'bold 26px Fredoka, sans-serif';
+      ctx.fillStyle = accent;
+      ctx.fillText(title, 0, -10);
+      ctx.font = 'bold 14px Fredoka, sans-serif';
+      ctx.fillStyle = '#FFF8E7';
+      ctx.fillText(subtitle, 0, 14);
+      ctx.restore();
+    };
+
     const drawCloud = (x: number, y: number, s: number, fill: string) => {
       ctx.save();
       ctx.translate(x, y);
@@ -236,6 +254,26 @@ export const IntroCutscene: React.FC<IntroCutsceneProps> = ({ onComplete, isComp
       ctx.arc(46, 13, 14, 0, Math.PI * 2);
       ctx.arc(-42, 14, 13, 0, Math.PI * 2);
       ctx.fill();
+      ctx.restore();
+    };
+
+    const drawCrate = (x: number, y: number, size: number) => {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.fillStyle = '#C68B53';
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 3.2;
+      roundedRect(ctx, -size / 2, -size / 2, size, size, 6);
+      ctx.fill();
+      ctx.stroke();
+      ctx.strokeStyle = '#7A4B22';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(-size / 2 + 8, -size / 2 + 8);
+      ctx.lineTo(size / 2 - 8, size / 2 - 8);
+      ctx.moveTo(size / 2 - 8, -size / 2 + 8);
+      ctx.lineTo(-size / 2 + 8, size / 2 - 8);
+      ctx.stroke();
       ctx.restore();
     };
 
@@ -263,16 +301,14 @@ export const IntroCutscene: React.FC<IntroCutsceneProps> = ({ onComplete, isComp
         ctx.globalAlpha = 0.45;
         ctx.fillStyle = opts.glowColor;
         ctx.beginPath();
-        ctx.arc(0, 0, 48, 0, Math.PI * 2);
+        ctx.arc(0, 0, 50, 0, Math.PI * 2);
         ctx.fill();
         ctx.restore();
       }
 
-      // Legs
       const legSwing = Math.sin(opts.legPhase) * 6;
       ctx.strokeStyle = INK;
       ctx.lineWidth = 3;
-      ctx.fillStyle = '#E8C6A2';
       for (const [lx, s] of [
         [-18, legSwing],
         [-6, -legSwing],
@@ -282,15 +318,15 @@ export const IntroCutscene: React.FC<IntroCutsceneProps> = ({ onComplete, isComp
         ctx.save();
         ctx.translate(lx, 18);
         ctx.rotate((s * Math.PI) / 180);
+        ctx.fillStyle = '#E8C6A2';
         ctx.fillRect(-5, 0, 10, 18);
         ctx.strokeRect(-5, 0, 10, 18);
         ctx.fillStyle = '#4A3121';
         ctx.fillRect(-5, 13, 10, 6);
         ctx.restore();
-        ctx.fillStyle = '#E8C6A2';
       }
 
-      // Fluffy wool tail
+      // Tail
       ctx.fillStyle = opts.isMom ? '#FFF8EE' : '#FFFFFF';
       ctx.strokeStyle = INK;
       ctx.lineWidth = 3;
@@ -299,7 +335,7 @@ export const IntroCutscene: React.FC<IntroCutsceneProps> = ({ onComplete, isComp
       ctx.fill();
       ctx.stroke();
 
-      // Fluffy wool body
+      // Wool body
       const puffs = [
         [-18, -8, 22],
         [2, -16, 24],
@@ -307,14 +343,11 @@ export const IntroCutscene: React.FC<IntroCutsceneProps> = ({ onComplete, isComp
         [-12, 10, 20],
         [10, 10, 20],
       ];
-      ctx.fillStyle = opts.isMom ? '#FFF8EE' : '#FFFFFF';
       for (const [px, py, pr] of puffs) {
         ctx.beginPath();
         ctx.arc(px, py, pr, 0, Math.PI * 2);
         ctx.fill();
       }
-      ctx.strokeStyle = INK;
-      ctx.lineWidth = 3;
       ctx.beginPath();
       ctx.arc(-18, -8, 22, Math.PI * 0.72, Math.PI * 1.6);
       ctx.arc(2, -16, 24, Math.PI * 1.05, Math.PI * 1.9);
@@ -323,20 +356,10 @@ export const IntroCutscene: React.FC<IntroCutsceneProps> = ({ onComplete, isComp
       ctx.arc(-12, 10, 20, Math.PI * 0.25, Math.PI * 1.15);
       ctx.stroke();
 
-      // Soft bottom shading
-      ctx.fillStyle = 'rgba(180,145,110,0.18)';
-      ctx.beginPath();
-      ctx.ellipse(0, 14, 24, 9, 0, 0, Math.PI * 2);
-      ctx.fill();
-
       // Head
       ctx.save();
       ctx.translate(28, -10);
-
-      // Ears
       ctx.fillStyle = '#F5CBA7';
-      ctx.strokeStyle = INK;
-      ctx.lineWidth = 3;
       ctx.beginPath();
       ctx.ellipse(-18, -4, 11, 6, -0.4, 0, Math.PI * 2);
       ctx.fill();
@@ -346,14 +369,12 @@ export const IntroCutscene: React.FC<IntroCutsceneProps> = ({ onComplete, isComp
       ctx.fill();
       ctx.stroke();
 
-      // Face oval
       ctx.fillStyle = '#FDE2CC';
       ctx.beginPath();
       ctx.ellipse(0, 2, 19, 17, 0, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
 
-      // Fluffy wool bangs
       ctx.fillStyle = opts.isMom ? '#FFF8EE' : '#FFFFFF';
       ctx.beginPath();
       ctx.arc(-8, -13, 9, 0, Math.PI * 2);
@@ -362,13 +383,11 @@ export const IntroCutscene: React.FC<IntroCutsceneProps> = ({ onComplete, isComp
       ctx.fill();
       ctx.stroke();
 
-      // Mom's signature coral-pink bow / flower
       if (opts.isMom) {
         ctx.save();
         ctx.translate(-12, -16);
         ctx.rotate(-0.35);
         ctx.fillStyle = '#FB7185';
-        ctx.strokeStyle = INK;
         ctx.lineWidth = 2.4;
         ctx.beginPath();
         ctx.ellipse(-8, 0, 8, 5.5, -0.25, 0, Math.PI * 2);
@@ -382,8 +401,6 @@ export const IntroCutscene: React.FC<IntroCutsceneProps> = ({ onComplete, isComp
         ctx.stroke();
         ctx.restore();
       } else {
-        // Baby sheep cute curved mini horns
-        ctx.strokeStyle = INK;
         ctx.fillStyle = '#D99B52';
         ctx.lineWidth = 2.5;
         ctx.beginPath();
@@ -392,19 +409,15 @@ export const IntroCutscene: React.FC<IntroCutsceneProps> = ({ onComplete, isComp
         ctx.stroke();
       }
 
-      // Rosy cheeks
       ctx.fillStyle = 'rgba(244, 114, 182, 0.45)';
       ctx.beginPath();
       ctx.ellipse(-8, 6, 4.5, 3, 0, 0, Math.PI * 2);
       ctx.ellipse(12, 6, 4.5, 3, 0, 0, Math.PI * 2);
       ctx.fill();
 
-      // Eyes
-      ctx.fillStyle = INK;
       if (opts.mood === 'shock' || opts.mood === 'scared') {
         for (const ex of [-4, 10]) {
           ctx.fillStyle = '#FFFFFF';
-          ctx.strokeStyle = INK;
           ctx.lineWidth = 2;
           ctx.beginPath();
           ctx.arc(ex, 0, 5.2, 0, Math.PI * 2);
@@ -428,7 +441,6 @@ export const IntroCutscene: React.FC<IntroCutsceneProps> = ({ onComplete, isComp
         }
       }
 
-      // Eyebrows for determined heroic mood!
       if (opts.mood === 'determined') {
         ctx.strokeStyle = INK;
         ctx.lineWidth = 3.2;
@@ -440,7 +452,6 @@ export const IntroCutscene: React.FC<IntroCutsceneProps> = ({ onComplete, isComp
         ctx.stroke();
       }
 
-      // Mouth
       ctx.strokeStyle = INK;
       ctx.lineWidth = 2.4;
       if (opts.mood === 'happy') {
@@ -472,11 +483,8 @@ export const IntroCutscene: React.FC<IntroCutsceneProps> = ({ onComplete, isComp
     ) => {
       ctx.save();
       ctx.translate(x, y);
-      if (opts.hit) {
-        ctx.rotate(Math.sin(t * 36) * 0.45);
-      }
+      if (opts.hit) ctx.rotate(Math.sin(t * 36) * 0.45);
 
-      // Dramatic billowing crimson cape behind wolf
       ctx.fillStyle = '#B91C1C';
       ctx.strokeStyle = INK;
       ctx.lineWidth = 3.5;
@@ -488,22 +496,18 @@ export const IntroCutscene: React.FC<IntroCutsceneProps> = ({ onComplete, isComp
       ctx.fill();
       ctx.stroke();
 
-      // Hovering shadow cloud beneath wolf
       ctx.fillStyle = 'rgba(30, 15, 45, 0.55)';
       ctx.beginPath();
       ctx.ellipse(6, 56, 54, 16, 0, 0, Math.PI * 2);
       ctx.fill();
 
-      // Dark wolf torso
       ctx.fillStyle = opts.hit ? '#FFFFFF' : '#2D2B38';
-      ctx.strokeStyle = INK;
       ctx.lineWidth = 4;
       ctx.beginPath();
       ctx.ellipse(6, 8, 44, 34, -0.1, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
 
-      // Fluffy jagged grey chest mane
       ctx.fillStyle = opts.hit ? '#FEF08A' : '#4B475C';
       ctx.beginPath();
       ctx.moveTo(-26, -4);
@@ -516,11 +520,8 @@ export const IntroCutscene: React.FC<IntroCutsceneProps> = ({ onComplete, isComp
       ctx.fill();
       ctx.stroke();
 
-      // Wolf head (facing left toward Borrego)
       ctx.save();
       ctx.translate(-30, -24);
-
-      // Sharp wolf ears
       ctx.fillStyle = opts.hit ? '#FFFFFF' : '#2D2B38';
       ctx.beginPath();
       ctx.moveTo(-8, -16);
@@ -537,7 +538,6 @@ export const IntroCutscene: React.FC<IntroCutsceneProps> = ({ onComplete, isComp
       ctx.fill();
       ctx.stroke();
 
-      // Inner pink-red ear
       ctx.fillStyle = '#991B1B';
       ctx.beginPath();
       ctx.moveTo(-8, -20);
@@ -546,7 +546,6 @@ export const IntroCutscene: React.FC<IntroCutsceneProps> = ({ onComplete, isComp
       ctx.closePath();
       ctx.fill();
 
-      // Snout & head shape
       ctx.fillStyle = opts.hit ? '#FFFFFF' : '#2D2B38';
       ctx.beginPath();
       ctx.ellipse(6, 0, 28, 22, 0, 0, Math.PI * 2);
@@ -557,15 +556,12 @@ export const IntroCutscene: React.FC<IntroCutsceneProps> = ({ onComplete, isComp
       ctx.fill();
       ctx.stroke();
 
-      // Evil nose
       ctx.fillStyle = '#0F172A';
       ctx.beginPath();
       ctx.arc(-34, 2, 6, 0, Math.PI * 2);
       ctx.fill();
 
-      // Tooth grin
       ctx.fillStyle = '#FFFFFF';
-      ctx.strokeStyle = INK;
       ctx.lineWidth = 2;
       const mouthOpen = opts.laughing ? 7 + Math.sin(t * 22) * 3 : 4;
       ctx.beginPath();
@@ -577,7 +573,6 @@ export const IntroCutscene: React.FC<IntroCutsceneProps> = ({ onComplete, isComp
       ctx.fill();
       ctx.stroke();
 
-      // Glowing red eyes (or dizzy X eyes when hit!)
       if (opts.hit) {
         ctx.strokeStyle = INK;
         ctx.lineWidth = 3.5;
@@ -607,7 +602,6 @@ export const IntroCutscene: React.FC<IntroCutsceneProps> = ({ onComplete, isComp
         ctx.closePath();
         ctx.fill();
         ctx.stroke();
-        // Glowing iris dots
         ctx.fillStyle = '#FEF08A';
         ctx.beginPath();
         ctx.arc(-4, -3, 2, 0, Math.PI * 2);
@@ -616,19 +610,16 @@ export const IntroCutscene: React.FC<IntroCutsceneProps> = ({ onComplete, isComp
       }
       ctx.restore();
 
-      // Captured Mom Sheep held in a rope sack behind the wolf!
       if (opts.carryingMom) {
         ctx.save();
         ctx.translate(48, 24);
         ctx.rotate(Math.sin(t * 7) * 0.08);
-        // Rope
         ctx.strokeStyle = '#92400E';
         ctx.lineWidth = 4;
         ctx.beginPath();
         ctx.moveTo(-26, -34);
         ctx.lineTo(0, -18);
         ctx.stroke();
-        // Sack bag
         ctx.fillStyle = '#D6B17C';
         ctx.strokeStyle = INK;
         ctx.lineWidth = 3;
@@ -636,7 +627,6 @@ export const IntroCutscene: React.FC<IntroCutsceneProps> = ({ onComplete, isComp
         ctx.ellipse(0, 14, 34, 28, 0, 0, Math.PI * 2);
         ctx.fill();
         ctx.stroke();
-        // Mom peeking out of the top calling for help!
         drawSheep(-14, -18, {
           scale: 0.72,
           mood: 'scared',
@@ -644,22 +634,10 @@ export const IntroCutscene: React.FC<IntroCutsceneProps> = ({ onComplete, isComp
           legPhase: t * 14,
           tilt: -0.18,
         });
-        // Little SOS speech bubble (cross-browser rounded rect)
-        const bx = -22;
-        const by = -66;
-        const bw = 62;
-        const bh = 24;
-        const br = 9;
         ctx.fillStyle = '#FFFFFF';
         ctx.strokeStyle = INK;
         ctx.lineWidth = 2.4;
-        ctx.beginPath();
-        ctx.moveTo(bx + br, by);
-        ctx.arcTo(bx + bw, by, bx + bw, by + bh, br);
-        ctx.arcTo(bx + bw, by + bh, bx, by + bh, br);
-        ctx.arcTo(bx, by + bh, bx, by, br);
-        ctx.arcTo(bx, by, bx + bw, by, br);
-        ctx.closePath();
+        roundedRect(ctx, -22, -66, 62, 24, 9);
         ctx.fill();
         ctx.stroke();
         ctx.fillStyle = '#DC2626';
@@ -673,14 +651,16 @@ export const IntroCutscene: React.FC<IntroCutsceneProps> = ({ onComplete, isComp
       ctx.restore();
     };
 
-    const drawPowerOrb = (x: number, y: number, r: number, reflected: boolean, t: number) => {
+    const drawPowerOrb = (x: number, y: number, r: number, reflected: boolean, t: number, colorOverride?: string) => {
       ctx.save();
       ctx.translate(x, y);
-
-      // Outer pulsing energy halo
       const halo = r * (1.85 + Math.sin(t * 20) * 0.16);
       const grad = ctx.createRadialGradient(0, 0, r * 0.2, 0, 0, halo);
-      if (reflected) {
+      if (colorOverride) {
+        grad.addColorStop(0, 'rgba(255,255,255,0.95)');
+        grad.addColorStop(0.5, colorOverride);
+        grad.addColorStop(1, 'rgba(255,255,255,0)');
+      } else if (reflected) {
         grad.addColorStop(0, 'rgba(255, 255, 255, 0.98)');
         grad.addColorStop(0.4, 'rgba(34, 211, 238, 0.9)');
         grad.addColorStop(0.75, 'rgba(250, 204, 21, 0.55)');
@@ -696,8 +676,7 @@ export const IntroCutscene: React.FC<IntroCutsceneProps> = ({ onComplete, isComp
       ctx.arc(0, 0, halo, 0, Math.PI * 2);
       ctx.fill();
 
-      // Core orb
-      ctx.fillStyle = reflected ? '#22D3EE' : '#EC4899';
+      ctx.fillStyle = colorOverride ?? (reflected ? '#22D3EE' : '#EC4899');
       ctx.strokeStyle = '#FFFFFF';
       ctx.lineWidth = 4;
       ctx.beginPath();
@@ -705,7 +684,6 @@ export const IntroCutscene: React.FC<IntroCutsceneProps> = ({ onComplete, isComp
       ctx.fill();
       ctx.stroke();
 
-      // Spinning energy ring
       ctx.save();
       ctx.rotate(t * (reflected ? 18 : 10));
       ctx.strokeStyle = reflected ? '#FEF08A' : '#FDF2F8';
@@ -715,7 +693,6 @@ export const IntroCutscene: React.FC<IntroCutsceneProps> = ({ onComplete, isComp
       ctx.stroke();
       ctx.restore();
 
-      // Crisp inner star symbol
       drawStarShape(0, 0, r * 0.55, '#FFFFFF', reflected ? '#0891B2' : '#BE185D');
       ctx.restore();
     };
@@ -725,10 +702,8 @@ export const IntroCutscene: React.FC<IntroCutsceneProps> = ({ onComplete, isComp
       const rawDt = Math.min(0.05, Math.max(0.001, (now - lastTs) / 1000));
       lastTs = now;
 
-      let dt = rawDt;
       if (hitstop > 0) {
         hitstop -= rawDt;
-        dt = 0;
       } else {
         elapsed += rawDt;
       }
@@ -738,18 +713,10 @@ export const IntroCutscene: React.FC<IntroCutsceneProps> = ({ onComplete, isComp
         return;
       }
 
-      // Sync React caption only on beat changes; update progress bar directly via DOM ref (no 60fps re-renders)
-      const idx = CAPTIONS.findIndex((c) => elapsed >= c.start && elapsed < c.end);
-      const safeIdx = idx === -1 ? CAPTIONS.length - 1 : idx;
-      if (safeIdx !== lastCaptionIdx) {
-        lastCaptionIdx = safeIdx;
-        setCaptionIndex(safeIdx);
-      }
       if (progressBarRef.current) {
         progressBarRef.current.style.width = `${Math.min(100, (elapsed / DURATION) * 100)}%`;
       }
 
-      // Trigger story beat SFX & particle bursts once each (safe against blocked AudioContext)
       const once = (key: string, fn: () => void) => {
         if (!fired.has(key)) {
           fired.add(key);
@@ -761,54 +728,81 @@ export const IntroCutscene: React.FC<IntroCutsceneProps> = ({ onComplete, isComp
         }
       };
 
-      if (elapsed >= 2.8) once('wolf_in', () => sound.playBossAlert());
-      if (elapsed >= 3.85) {
+      // Timeline SFX & burst cues
+      if (elapsed >= 2.4) once('wolf_in', () => sound.playBossAlert());
+      if (elapsed >= 3.35) {
         once('snatch', () => {
           sound.playHurt();
           spawnBurst(360, GROUND_Y - 56, '#FCA5A5', 14, 'circle', 220);
         });
       }
-      if (elapsed >= 6.0) once('orb_shoot', () => sound.playSpit(true));
-      if (elapsed >= 8.2) once('jump', () => sound.playJump(1));
-      if (elapsed >= 8.85) {
-        once('parry_hit', () => {
-          sound.playParry();
-          hitstop = 0.24;
-          spawnBurst(365, 290, '#F472B6', 20, 'star', 340);
-          spawnBurst(365, 290, '#22D3EE', 16, 'star', 270);
-          sparks.push({
-            x: 365,
-            y: 290,
-            vx: 0,
-            vy: 0,
-            size: 32,
-            color: '#FEF08A',
-            life: 0.45,
-            maxLife: 0.45,
-            shape: 'ring',
-          });
+      // Demo 1: Infinite Air Jump (3 consecutive jumps!)
+      if (elapsed >= 5.2) {
+        once('jump1', () => {
+          sound.playJump(1);
+          spawnRing(265, GROUND_Y - 22, '#7DD3FC', 14);
         });
       }
-      if (elapsed >= 9.65) {
+      if (elapsed >= 5.95) {
+        once('jump2', () => {
+          sound.playJump(2);
+          spawnRing(330, GROUND_Y - 120, '#38BDF8', 16);
+        });
+      }
+      if (elapsed >= 6.7) {
+        once('jump3', () => {
+          sound.playJump(3);
+          spawnRing(395, GROUND_Y - 195, '#FDE047', 18);
+        });
+      }
+      // Demo 2: Spit to evade / neutralize attack
+      if (elapsed >= 8.2) once('spit_demo', () => sound.playSpit(false));
+      if (elapsed >= 8.95) {
+        once('spit_pop', () => {
+          sound.playEnemyBonk();
+          spawnBurst(535, 345, '#7DD3FC', 16, 'star', 240);
+          spawnBurst(535, 345, '#FDE047', 10, 'circle', 180);
+        });
+      }
+      // Demo 3: Ram dash smash
+      if (elapsed >= 10.65) once('ram_start', () => sound.playRam());
+      if (elapsed >= 11.25) {
+        once('crate_smash', () => {
+          sound.playSmash(true);
+          spawnBurst(560, GROUND_Y - 34, '#C68B53', 18, 'wood', 300);
+          spawnBurst(560, GROUND_Y - 34, '#FDE047', 12, 'star', 240);
+        });
+      }
+      // Demo 4: Jump & PARRY returning Wolf's orb!
+      if (elapsed >= 12.6) once('orb_shoot', () => sound.playSpit(true));
+      if (elapsed >= 13.45) once('parry_jump', () => sound.playJump(2));
+      if (elapsed >= 13.95) {
+        once('parry_hit', () => {
+          sound.playParry();
+          hitstop = 0.22;
+          spawnBurst(380, 290, '#F472B6', 20, 'star', 340);
+          spawnBurst(380, 290, '#22D3EE', 16, 'star', 270);
+          spawnRing(380, 290, '#FEF08A', 30);
+        });
+      }
+      if (elapsed >= 14.65) {
         once('wolf_boom', () => {
           sound.playSmash(true);
           sound.playBossHit();
-          spawnBurst(745, 235, '#FDE047', 24, 'star', 360);
-          spawnBurst(745, 235, '#22D3EE', 18, 'circle', 310);
-          spawnBurst(745, 235, '#FB7185', 12, 'circle', 260);
+          spawnBurst(755, 240, '#FDE047', 24, 'star', 360);
+          spawnBurst(755, 240, '#22D3EE', 18, 'circle', 310);
         });
       }
-      if (elapsed >= 11.4) {
+      if (elapsed >= 15.1) {
         once('heroic', () => {
           sound.playEvolution();
-          spawnBurst(255, GROUND_Y - 42, '#4ADE80', 14, 'star', 210);
+          spawnBurst(265, GROUND_Y - 40, '#4ADE80', 14, 'star', 210);
         });
       }
 
-      // Update sparks
       for (const sp of sparks) {
         if (sp.shape === 'ring') {
-          sp.size += rawDt * 420;
+          sp.size += rawDt * 240;
         } else {
           sp.x += sp.vx * rawDt;
           sp.y += sp.vy * rawDt;
@@ -820,9 +814,9 @@ export const IntroCutscene: React.FC<IntroCutsceneProps> = ({ onComplete, isComp
         if (sparks[i].life <= 0) sparks.splice(i, 1);
       }
 
-      // Compute sky drama mood based on timeline
-      const darkIn = clamp01((elapsed - 2.6) / 1.1);
-      const heroGlow = clamp01((elapsed - 10.6) / 1.4);
+      // Sky lighting shifts with story beats
+      const darkIn = clamp01((elapsed - 2.3) / 1.0);
+      const heroGlow = clamp01((elapsed - 14.9) / 1.2);
       const skyTop =
         heroGlow > 0
           ? lerpHex('#3B1D5E', '#2563EB', heroGlow)
@@ -836,7 +830,6 @@ export const IntroCutscene: React.FC<IntroCutsceneProps> = ({ onComplete, isComp
           ? lerpHex('#F97316', '#FDE68A', heroGlow)
           : lerpHex('#DFF5FF', '#F97316', darkIn);
 
-      // Fit VIRTUAL_W x VIRTUAL_H seamlessly on both landscape & portrait!
       const cw = canvas.width;
       const ch = canvas.height;
       if (cw <= 0 || ch <= 0) {
@@ -852,20 +845,19 @@ export const IntroCutscene: React.FC<IntroCutsceneProps> = ({ onComplete, isComp
       const viewW = cw / drawScale;
       const viewH = ch / drawScale;
       const offsetX = (viewW - VIRTUAL_W) * 0.5;
-      const offsetY = (viewH - VIRTUAL_H) * 0.34;
+      const offsetY = (viewH - VIRTUAL_H) * 0.36;
 
-      // Subtle camera shake during kidnapping, parry, and wolf blast
       let shake = 0;
-      if (elapsed >= 3.85 && elapsed < 4.25) shake = 7 * (1 - (elapsed - 3.85) / 0.4);
-      if (elapsed >= 8.85 && elapsed < 9.35) shake = 12 * (1 - (elapsed - 8.85) / 0.5);
-      if (elapsed >= 9.65 && elapsed < 10.15) shake = 14 * (1 - (elapsed - 9.65) / 0.5);
+      if (elapsed >= 3.35 && elapsed < 3.75) shake = 7 * (1 - (elapsed - 3.35) / 0.4);
+      if (elapsed >= 11.25 && elapsed < 11.55) shake = 8 * (1 - (elapsed - 11.25) / 0.3);
+      if (elapsed >= 13.95 && elapsed < 14.35) shake = 11 * (1 - (elapsed - 13.95) / 0.4);
+      if (elapsed >= 14.65 && elapsed < 15.1) shake = 14 * (1 - (elapsed - 14.65) / 0.45);
       const sx = shake > 0 ? (Math.random() - 0.5) * shake * 2 : 0;
       const sy = shake > 0 ? (Math.random() - 0.5) * shake * 2 : 0;
 
       ctx.save();
       ctx.setTransform(drawScale, 0, 0, drawScale, 0, 0);
 
-      // Full-bleed sky & ground backgrounds (no black bars on portrait phones!)
       const bgGrad = ctx.createLinearGradient(0, offsetY, 0, offsetY + GROUND_Y);
       bgGrad.addColorStop(0, skyTop);
       bgGrad.addColorStop(0.55, skyMid);
@@ -873,69 +865,40 @@ export const IntroCutscene: React.FC<IntroCutsceneProps> = ({ onComplete, isComp
       ctx.fillStyle = bgGrad;
       ctx.fillRect(0, 0, viewW, viewH);
 
-      // Ground fill below scene
       ctx.fillStyle = lerpHex('#6B4423', '#3E2723', darkIn * (1 - heroGlow * 0.6));
       ctx.fillRect(0, offsetY + GROUND_Y, viewW, viewH - (offsetY + GROUND_Y) + 10);
 
       ctx.translate(offsetX + sx, offsetY + sy);
 
-      // Sun / dramatic moon
-      const sunY = lerp(110, 165, darkIn * (1 - heroGlow));
-      const sunX = 770;
-      const sunGrad = ctx.createRadialGradient(sunX, sunY, 12, sunX, sunY, 115);
+      // Sun / moon
+      const sunY = lerp(120, 175, darkIn * (1 - heroGlow));
+      const sunGrad = ctx.createRadialGradient(800, sunY, 12, 800, sunY, 115);
       sunGrad.addColorStop(0, darkIn > 0.5 && heroGlow < 0.5 ? '#FEF08A' : '#FFFDE7');
       sunGrad.addColorStop(0.45, 'rgba(253, 224, 71, 0.35)');
       sunGrad.addColorStop(1, 'rgba(253, 224, 71, 0)');
       ctx.fillStyle = sunGrad;
       ctx.beginPath();
-      ctx.arc(sunX, sunY, 115, 0, Math.PI * 2);
+      ctx.arc(800, sunY, 115, 0, Math.PI * 2);
       ctx.fill();
 
       // Clouds
       const cloudColor = lerpHex('#FFFFFF', '#DDD6FE', darkIn * (1 - heroGlow * 0.8));
-      drawCloud(180 + Math.sin(elapsed * 0.35) * 18, 96, 1.05, cloudColor);
-      drawCloud(500 - Math.sin(elapsed * 0.25) * 20, 74, 0.9, cloudColor);
-      drawCloud(835 + Math.cos(elapsed * 0.3) * 14, 130, 0.85, cloudColor);
+      drawCloud(150 + Math.sin(elapsed * 0.35) * 16, 130, 0.95, cloudColor);
+      drawCloud(835 + Math.cos(elapsed * 0.3) * 14, 150, 0.82, cloudColor);
 
-      // Rolling hills
+      // Hills
       ctx.fillStyle = lerpHex('#84CC16', '#3F6212', darkIn * (1 - heroGlow * 0.65));
       ctx.beginPath();
       ctx.moveTo(-200, GROUND_Y);
-      ctx.quadraticCurveTo(180, 310, 480, 378);
-      ctx.quadraticCurveTo(790, 295, 1180, GROUND_Y);
+      ctx.quadraticCurveTo(180, 315, 480, 382);
+      ctx.quadraticCurveTo(790, 300, 1180, GROUND_Y);
       ctx.lineTo(1180, GROUND_Y + 40);
       ctx.lineTo(-200, GROUND_Y + 40);
       ctx.closePath();
       ctx.fill();
 
-      // Distant windmill silhouette
-      ctx.save();
-      ctx.translate(650, 344);
-      ctx.fillStyle = lerpHex('#A16207', '#451A03', darkIn * (1 - heroGlow * 0.5));
-      ctx.beginPath();
-      ctx.moveTo(-16, 42);
-      ctx.lineTo(-9, -12);
-      ctx.lineTo(9, -12);
-      ctx.lineTo(16, 42);
-      ctx.closePath();
-      ctx.fill();
-      ctx.save();
-      ctx.translate(0, -10);
-      ctx.rotate(elapsed * 0.9);
-      ctx.fillStyle = '#FEF3C7';
-      ctx.strokeStyle = INK;
-      ctx.lineWidth = 2;
-      for (let i = 0; i < 4; i++) {
-        ctx.rotate(Math.PI / 2);
-        ctx.fillRect(-3, 2, 6, 30);
-        ctx.strokeRect(-3, 2, 6, 30);
-      }
-      ctx.restore();
-      ctx.restore();
-
-      // Ground top grass band
-      const grassColor = lerpHex('#65A30D', '#365314', darkIn * (1 - heroGlow * 0.6));
-      ctx.fillStyle = grassColor;
+      // Grass strip
+      ctx.fillStyle = lerpHex('#65A30D', '#365314', darkIn * (1 - heroGlow * 0.6));
       ctx.fillRect(-200, GROUND_Y - 12, VIRTUAL_W + 400, 30);
       ctx.strokeStyle = INK;
       ctx.lineWidth = 4;
@@ -944,7 +907,6 @@ export const IntroCutscene: React.FC<IntroCutsceneProps> = ({ onComplete, isComp
       ctx.lineTo(VIRTUAL_W + 200, GROUND_Y - 12);
       ctx.stroke();
 
-      // Cute flowers on grass
       for (const [fx, fc] of [
         [110, '#F472B6'],
         [430, '#FDE047'],
@@ -956,224 +918,248 @@ export const IntroCutscene: React.FC<IntroCutsceneProps> = ({ onComplete, isComp
         ctx.beginPath();
         ctx.arc(fx, GROUND_Y + 2, 5.5, 0, Math.PI * 2);
         ctx.fill();
-        ctx.fillStyle = '#FACC15';
-        ctx.beginPath();
-        ctx.arc(fx, GROUND_Y + 2, 2.2, 0, Math.PI * 2);
-        ctx.fill();
       }
 
-      // === CHARACTER ACTING BY TIMELINE ===
-      // 1. Happy meadow (0 - 2.8s)
-      if (elapsed < 2.8) {
+      // === STORY BEATS ===
+      // 1. Happy meadow (0 - 2.4s)
+      if (elapsed < 2.4) {
         const hopBaby = Math.abs(Math.sin(elapsed * 5.2)) * 22;
         const hopMom = Math.abs(Math.sin(elapsed * 3.0)) * 8;
-        drawSheep(360, GROUND_Y - 46 - hopMom, {
-          scale: 1.08,
-          mood: 'happy',
-          isMom: true,
-          legPhase: elapsed * 7,
-        });
-        drawSheep(240, GROUND_Y - 34 - hopBaby, {
-          scale: 0.85,
-          mood: 'happy',
-          legPhase: elapsed * 10,
-        });
-        // Floating love hearts between Borrego and Mom
+        drawSheep(360, GROUND_Y - 46 - hopMom, { scale: 1.08, mood: 'happy', isMom: true, legPhase: elapsed * 7 });
+        drawSheep(240, GROUND_Y - 34 - hopBaby, { scale: 0.85, mood: 'happy', legPhase: elapsed * 10 });
         for (let i = 0; i < 3; i++) {
-          const ht = (elapsed * 0.7 + i * 0.35) % 1;
+          const ht = (elapsed * 0.75 + i * 0.35) % 1;
           ctx.globalAlpha = Math.sin(ht * Math.PI);
           drawHeart(300 + Math.sin(elapsed * 3 + i) * 16, GROUND_Y - 82 - ht * 68, 0.78, '#FB7185');
         }
         ctx.globalAlpha = 1;
       }
 
-      // 2. Wolf swoops in and kidnaps Mom! (2.8 - 5.9s)
-      else if (elapsed < 5.9) {
-        const momCaptured = elapsed >= 3.85;
-        if (!momCaptured) {
-          const tIn = easeOutCubic((elapsed - 2.8) / 1.05);
-          const wx = lerp(1100, 410, tIn);
-          const wy = lerp(130, 290, tIn);
-          drawSheep(360, GROUND_Y - 46, {
-            scale: 1.08,
-            mood: 'shock',
-            isMom: true,
-            legPhase: elapsed * 12,
-          });
-          drawVillainWolf(wx, wy, elapsed, { laughing: true });
+      // 2. Wolf kidnaps Mom! (2.4 - 4.9s)
+      else if (elapsed < 4.9) {
+        const captured = elapsed >= 3.35;
+        if (!captured) {
+          const tIn = easeOutCubic((elapsed - 2.4) / 0.95);
+          drawSheep(360, GROUND_Y - 46, { scale: 1.08, mood: 'shock', isMom: true, legPhase: elapsed * 12 });
+          drawVillainWolf(lerp(1100, 410, tIn), lerp(130, 290, tIn), elapsed, { laughing: true });
         } else {
-          const tOut = easeInOutQuad((elapsed - 3.85) / 1.85);
-          const wx = lerp(410, 745, tOut);
-          const wy = lerp(290, 230, tOut) + Math.sin(elapsed * 5) * 10;
-          drawVillainWolf(wx, wy, elapsed, { laughing: true, carryingMom: true });
+          const tOut = easeInOutQuad((elapsed - 3.35) / 1.55);
+          drawVillainWolf(lerp(410, 755, tOut), lerp(290, 232, tOut) + Math.sin(elapsed * 5) * 9, elapsed, {
+            laughing: true,
+            carryingMom: true,
+          });
         }
+        drawSheep(240 - (captured ? 14 : 0), GROUND_Y - 34, { scale: 0.85, mood: 'shock', legPhase: 0 });
+        drawSkyBadge('¡ROBARON A MAMÁ!', 'El Lobo Malvado se la llevó para la barbacoa', '#FCA5A5', (elapsed - 2.4) / 0.35);
+      }
 
-        // Shocked baby Borrego
-        const recoil = elapsed >= 3.85 ? -18 * clamp01((elapsed - 3.85) / 0.3) : 0;
-        drawSheep(240 + recoil, GROUND_Y - 34, {
-          scale: 0.85,
-          mood: 'shock',
-          legPhase: 0,
-          squashX: elapsed >= 3.85 && elapsed < 4.1 ? 0.88 : 1,
-          squashY: elapsed >= 3.85 && elapsed < 4.1 ? 1.14 : 1,
+      // 3. Demo 1: Infinite Mid-Air Jump! (4.9 - 7.6s)
+      else if (elapsed < 7.6) {
+        drawVillainWolf(755, 232 + Math.sin(elapsed * 4.5) * 9, elapsed, { laughing: true, carryingMom: true });
+        drawSkyBadge('↑ SALTO INFINITO', '¡Brinca en el aire sin límite para esquivar!', '#7DD3FC', (elapsed - 4.9) / 0.35);
+
+        let bx = 240;
+        let by = GROUND_Y - 34;
+        if (elapsed < 5.2) {
+          bx = 240;
+        } else if (elapsed < 5.95) {
+          const jt = (elapsed - 5.2) / 0.75;
+          bx = lerp(240, 325, jt);
+          by = lerp(GROUND_Y - 34, GROUND_Y - 128, easeOutCubic(jt));
+        } else if (elapsed < 6.7) {
+          const jt = (elapsed - 5.95) / 0.75;
+          bx = lerp(325, 410, jt);
+          by = lerp(GROUND_Y - 128, GROUND_Y - 210, easeOutCubic(jt));
+        } else {
+          const jt = clamp01((elapsed - 6.7) / 0.9);
+          bx = lerp(410, 260, easeInOutQuad(jt));
+          by = lerp(GROUND_Y - 210, GROUND_Y - 34, jt * jt);
+        }
+        drawSheep(bx, by, { scale: 0.88, mood: 'determined', legPhase: elapsed * 14, glowColor: '#7DD3FC' });
+
+        // Crisp floating air-jump numbers
+        for (const [tShow, lx, ly, txt] of [
+          [5.2, 260, GROUND_Y - 56, '1'],
+          [5.95, 330, GROUND_Y - 150, '2'],
+          [6.7, 395, GROUND_Y - 230, '∞'],
+        ] as const) {
+          if (elapsed >= tShow) {
+            ctx.save();
+            ctx.globalAlpha = 1 - clamp01((elapsed - tShow - 0.5) / 0.5);
+            ctx.font = 'bold 28px Fredoka, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.strokeStyle = INK;
+            ctx.lineWidth = 6;
+            ctx.strokeText(txt, lx, ly);
+            ctx.fillStyle = '#FEF08A';
+            ctx.fillText(txt, lx, ly);
+            ctx.restore();
+          }
+        }
+      }
+
+      // 4. Demo 2: Spit to evade & neutralize incoming shots! (7.6 - 10.2s)
+      else if (elapsed < 10.2) {
+        drawVillainWolf(755, 232 + Math.sin(elapsed * 4.5) * 9, elapsed, { laughing: true, carryingMom: true });
+        drawSkyBadge('ESCUPIR · EVADIR', 'Tu escupitajo destruye disparos y enemigos', '#67E8F9', (elapsed - 7.6) / 0.35);
+
+        const duck = elapsed >= 8.2 && elapsed < 9.4 ? Math.sin(((elapsed - 8.2) / 1.2) * Math.PI) * 10 : 0;
+        drawSheep(245, GROUND_Y - 34 + duck, {
+          scale: 0.88,
+          mood: 'determined',
+          legPhase: elapsed * 10,
+          squashX: duck > 4 ? 1.14 : 1,
+          squashY: duck > 4 ? 0.86 : 1,
         });
 
-        // Dramatic comic exclamation mark
-        if (elapsed >= 3.2) {
+        // Enemy fire shot coming left until spit hits it at t=8.95
+        if (elapsed >= 7.85 && elapsed < 8.95) {
+          const et = (elapsed - 7.85) / 1.1;
+          drawPowerOrb(lerp(700, 535, et), lerp(255, 345, et), 18, false, elapsed, '#F97316');
+        }
+        // Borrego cyan spit shot going right until colliding at t=8.95
+        if (elapsed >= 8.2 && elapsed < 8.95) {
+          const st = (elapsed - 8.2) / 0.75;
+          const spx = lerp(290, 535, st);
+          const spy = lerp(GROUND_Y - 40, 345, st);
+          ctx.fillStyle = '#38BDF8';
+          ctx.strokeStyle = '#FFFFFF';
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.ellipse(spx, spy, 17, 10, -0.15, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+        }
+        if (elapsed >= 8.95 && elapsed < 9.85) {
           ctx.save();
-          ctx.translate(250 + recoil, GROUND_Y - 96);
-          const pop = 1 + Math.sin((elapsed - 3.2) * 14) * 0.08;
-          ctx.scale(pop, pop);
-          ctx.fillStyle = '#EF4444';
-          ctx.strokeStyle = INK;
-          ctx.lineWidth = 4;
-          ctx.font = 'bold 44px Fredoka, sans-serif';
+          ctx.translate(535, 315);
+          ctx.globalAlpha = 1 - clamp01((elapsed - 9.4) / 0.45);
+          ctx.font = 'bold 34px Fredoka, sans-serif';
           ctx.textAlign = 'center';
-          ctx.strokeText('!', 0, 0);
-          ctx.fillText('!', 0, 0);
+          ctx.strokeStyle = INK;
+          ctx.lineWidth = 7;
+          ctx.strokeText('¡EVADIDO!', 0, 0);
+          ctx.fillStyle = '#67E8F9';
+          ctx.fillText('¡EVADIDO!', 0, 0);
           ctx.restore();
         }
       }
 
-      // 3. Wolf fires glowing hot-pink parry orb! (5.9 - 8.2s)
-      else if (elapsed < 8.2) {
-        const wy = 230 + Math.sin(elapsed * 4.5) * 10;
-        drawVillainWolf(745, wy, elapsed, { laughing: true, carryingMom: true });
+      // 5. Demo 3: Ram dash smash through a wooden crate! (10.2 - 12.4s)
+      else if (elapsed < 12.4) {
+        drawVillainWolf(755, 232 + Math.sin(elapsed * 4.5) * 9, elapsed, { laughing: true, carryingMom: true });
+        drawSkyBadge('EMBESTIR', '¡Atraviesa obstáculos y derrota enemigos!', '#4ADE80', (elapsed - 10.2) / 0.35);
 
-        const orbT = (elapsed - 6.0) / 2.2;
-        const orbX = lerp(690, 420, easeInOutQuad(orbT));
-        const orbY = lerp(240, 315, easeInOutQuad(orbT));
-        // Pink energy trail
-        ctx.strokeStyle = 'rgba(244, 114, 182, 0.5)';
-        ctx.lineWidth = 18;
-        ctx.lineCap = 'round';
-        ctx.beginPath();
-        ctx.moveTo(orbX + 75, orbY - 12);
-        ctx.lineTo(orbX, orbY);
-        ctx.stroke();
-        drawPowerOrb(orbX, orbY, 24, false, elapsed);
-
-        // Determined crouch getting ready to jump!
-        const crouch = clamp01((elapsed - 7.55) / 0.6);
-        drawSheep(222, GROUND_Y - 34 + crouch * 8, {
-          scale: 0.85,
-          mood: 'determined',
-          legPhase: 0,
-          squashX: 1 + crouch * 0.16,
-          squashY: 1 - crouch * 0.18,
-          glowColor: crouch > 0.2 ? '#FDE047' : undefined,
-        });
-      }
-
-      // 4. HEROIC JUMP, PARRY, AND REFLECTED POWER BLAST! (8.2 - 11.4s)
-      else if (elapsed < 11.4) {
-        const wolfHit = elapsed >= 9.65;
-        const wolfX = wolfHit ? lerp(745, 1120, easeInOutQuad((elapsed - 9.75) / 1.45)) : 745;
-        const wolfY = wolfHit
-          ? lerp(230, 80, easeInOutQuad((elapsed - 9.75) / 1.45))
-          : 230 + Math.sin(elapsed * 4.5) * 10;
-        drawVillainWolf(wolfX, wolfY, elapsed, {
-          hit: wolfHit,
-          carryingMom: true,
-        });
-
-        // Borrego jump arc right onto the parry orb!
-        let bx = 222;
-        let by = GROUND_Y - 34;
-        let tilt = 0;
-        let squashX = 1;
-        let squashY = 1;
-
-        if (elapsed < 8.85) {
-          const jt = easeOutCubic((elapsed - 8.2) / 0.65);
-          bx = lerp(222, 360, jt);
-          by = lerp(GROUND_Y - 34, 242, Math.sin(jt * Math.PI * 0.52));
-          tilt = -0.25 + jt * 0.45;
-          squashX = 0.88;
-          squashY = 1.16;
-          // Heroic cyan motion arc
-          ctx.strokeStyle = 'rgba(255,255,255,0.65)';
-          ctx.lineWidth = 10;
-          ctx.lineCap = 'round';
-          ctx.beginPath();
-          ctx.moveTo(222, GROUND_Y - 34);
-          ctx.quadraticCurveTo(275, 250, bx, by);
-          ctx.stroke();
-        } else {
-          const lt = clamp01((elapsed - 8.85) / 1.0);
-          bx = lerp(360, 255, easeOutCubic(lt));
-          by = lerp(242, GROUND_Y - 34, lt * lt);
-          tilt = (1 - lt) * 0.35;
-          if (lt > 0.92) {
-            squashX = 1.16;
-            squashY = 0.84;
-          }
+        const crateBroken = elapsed >= 11.25;
+        if (!crateBroken) {
+          drawCrate(560, GROUND_Y - 36, 58);
         }
 
-        // Power orb incoming -> PARRIED -> reflected beam into Wolf!
-        if (elapsed < 8.85) {
-          const ox = lerp(420, 365, (elapsed - 8.2) / 0.65);
-          const oy = lerp(315, 290, (elapsed - 8.2) / 0.65);
-          drawPowerOrb(ox, oy, 26, false, elapsed);
-        } else if (elapsed < 9.7) {
-          const rt = clamp01((elapsed - 8.85) / 0.8);
-          const ox = lerp(365, 745, easeInOutQuad(rt));
+        let bx = 245;
+        let tilt = 0;
+        if (elapsed >= 10.65 && elapsed < 11.55) {
+          const dtDash = (elapsed - 10.65) / 0.9;
+          bx = lerp(245, 620, easeInOutQuad(dtDash));
+          tilt = 0.22;
+          // Emerald speed streaks behind sheep
+          ctx.strokeStyle = 'rgba(74, 222, 128, 0.72)';
+          ctx.lineWidth = 10;
+          ctx.lineCap = 'round';
+          for (const dy of [-18, 0, 18]) {
+            ctx.beginPath();
+            ctx.moveTo(bx - 120, GROUND_Y - 36 + dy);
+            ctx.lineTo(bx - 28, GROUND_Y - 36 + dy);
+            ctx.stroke();
+          }
+        } else if (elapsed >= 11.55) {
+          bx = lerp(620, 240, easeOutCubic((elapsed - 11.55) / 0.85));
+        }
+        drawSheep(bx, GROUND_Y - 34, {
+          scale: 0.92,
+          mood: 'determined',
+          legPhase: elapsed * 18,
+          tilt,
+          glowColor: elapsed >= 10.65 && elapsed < 11.6 ? '#4ADE80' : undefined,
+        });
+        if (crateBroken && elapsed < 12.1) {
+          ctx.save();
+          ctx.translate(560, GROUND_Y - 96);
+          ctx.globalAlpha = 1 - clamp01((elapsed - 11.75) / 0.35);
+          ctx.font = 'bold 38px Fredoka, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.strokeStyle = INK;
+          ctx.lineWidth = 7;
+          ctx.strokeText('¡CRACK!', 0, 0);
+          ctx.fillStyle = '#FDE047';
+          ctx.fillText('¡CRACK!', 0, 0);
+          ctx.restore();
+        }
+      }
+
+      // 6. Demo 4: JUMP + PARRY returning the Wolf's power orb! (12.4 - 15.0s)
+      else if (elapsed < 15.0) {
+        const wolfHit = elapsed >= 14.65;
+        const wolfX = wolfHit ? lerp(755, 1120, easeInOutQuad((elapsed - 14.65) / 0.9)) : 755;
+        const wolfY = wolfHit
+          ? lerp(232, 95, easeInOutQuad((elapsed - 14.65) / 0.9))
+          : 232 + Math.sin(elapsed * 4.5) * 9;
+        drawVillainWolf(wolfX, wolfY, elapsed, { hit: wolfHit, carryingMom: true });
+        drawSkyBadge('¡PARRY!', 'Brinca sobre el orbe rosa para devolver el poder', '#F472B6', (elapsed - 12.4) / 0.35);
+
+        let bx = 240;
+        let by = GROUND_Y - 34;
+        let tilt = 0;
+        if (elapsed >= 13.45 && elapsed < 13.95) {
+          const jt = easeOutCubic((elapsed - 13.45) / 0.5);
+          bx = lerp(240, 380, jt);
+          by = lerp(GROUND_Y - 34, 245, Math.sin(jt * Math.PI * 0.52));
+          tilt = -0.2 + jt * 0.4;
+        } else if (elapsed >= 13.95) {
+          const lt = clamp01((elapsed - 13.95) / 0.95);
+          bx = lerp(380, 265, easeOutCubic(lt));
+          by = lerp(245, GROUND_Y - 34, lt * lt);
+          tilt = (1 - lt) * 0.32;
+        }
+
+        if (elapsed >= 12.6 && elapsed < 13.95) {
+          const ot = (elapsed - 12.6) / 1.35;
+          drawPowerOrb(lerp(700, 380, ot), lerp(248, 290, ot), 25, false, elapsed);
+        } else if (elapsed >= 13.95 && elapsed < 14.7) {
+          const rt = clamp01((elapsed - 13.95) / 0.7);
+          const ox = lerp(380, 755, easeInOutQuad(rt));
           const oy = lerp(290, 232, easeInOutQuad(rt));
-          // HUGE electric cyan-gold reflected power beam!
-          const beamGrad = ctx.createLinearGradient(365, 290, ox, oy);
+          const beamGrad = ctx.createLinearGradient(380, 290, ox, oy);
           beamGrad.addColorStop(0, 'rgba(253, 224, 71, 0.25)');
           beamGrad.addColorStop(1, 'rgba(34, 211, 238, 0.92)');
           ctx.strokeStyle = beamGrad;
           ctx.lineWidth = 34;
           ctx.lineCap = 'round';
           ctx.beginPath();
-          ctx.moveTo(365, 290);
+          ctx.moveTo(380, 290);
           ctx.lineTo(ox, oy);
           ctx.stroke();
           drawPowerOrb(ox, oy, 30, true, elapsed);
         }
 
-        drawSheep(bx, by, {
-          scale: 0.92,
-          mood: 'determined',
-          legPhase: elapsed * 12,
-          tilt,
-          squashX,
-          squashY,
-          glowColor: '#67E8F9',
-        });
+        drawSheep(bx, by, { scale: 0.94, mood: 'determined', legPhase: elapsed * 12, tilt, glowColor: '#67E8F9' });
 
-        // Comic ¡PARRY! burst caption!
-        if (elapsed >= 8.85 && elapsed < 10.1) {
-          const pt = clamp01((elapsed - 8.85) / 0.25);
-          const sc = pt < 1 ? 0.4 + easeOutCubic(pt) * 0.9 : 1.18 + Math.sin(elapsed * 22) * 0.06;
+        if (elapsed >= 13.95 && elapsed < 14.85) {
           ctx.save();
-          ctx.translate(365, 196);
-          ctx.scale(sc, sc);
+          ctx.translate(380, 198);
           ctx.rotate(-0.08);
-          ctx.font = 'bold 54px Fredoka, sans-serif';
+          ctx.font = 'bold 48px Fredoka, sans-serif';
           ctx.textAlign = 'center';
           ctx.strokeStyle = INK;
-          ctx.lineWidth = 10;
+          ctx.lineWidth = 9;
           ctx.strokeText('¡PARRY!', 0, 0);
           ctx.fillStyle = '#F472B6';
           ctx.fillText('¡PARRY!', 0, 0);
-          ctx.fillStyle = '#FEF08A';
-          ctx.font = 'bold 18px Fredoka, sans-serif';
-          ctx.lineWidth = 5;
-          ctx.strokeText('¡PODER DEVUELTO!', 0, 28);
-          ctx.fillText('¡PODER DEVUELTO!', 0, 28);
           ctx.restore();
         }
-
-        // Massive BOOM at wolf impact
-        if (elapsed >= 9.65 && elapsed < 10.55) {
-          const bt = clamp01((elapsed - 9.65) / 0.35);
+        if (elapsed >= 14.65) {
           ctx.save();
-          ctx.translate(745, 225);
-          ctx.scale(0.6 + bt * 0.85, 0.6 + bt * 0.85);
-          ctx.globalAlpha = 1 - clamp01((elapsed - 10.1) / 0.45);
-          ctx.font = 'bold 52px Fredoka, sans-serif';
+          ctx.translate(755, 225);
+          ctx.font = 'bold 50px Fredoka, sans-serif';
           ctx.textAlign = 'center';
           ctx.strokeStyle = INK;
           ctx.lineWidth = 9;
@@ -1184,45 +1170,24 @@ export const IntroCutscene: React.FC<IntroCutsceneProps> = ({ onComplete, isComp
         }
       }
 
-      // 5. Heroic resolve — ¡A RESCATAR A MAMÁ! (11.4 - 14.0s)
+      // 7. Heroic resolve (15.0 - 16.8s)
       else {
-        // Distant tiny silhouette of fleeing wolf + ribbon
         ctx.save();
         ctx.globalAlpha = 0.72;
-        drawVillainWolf(875, 118 + Math.sin(elapsed * 5) * 6, elapsed, { carryingMom: false });
+        drawVillainWolf(875, 130 + Math.sin(elapsed * 5) * 6, elapsed, { carryingMom: false });
         ctx.restore();
-
-        // Heroic glowing Borrego standing tall!
-        drawSheep(265, GROUND_Y - 38, {
-          scale: 1.05,
-          mood: 'determined',
-          legPhase: 0,
-          glowColor: '#FDE047',
-        });
-
-        // Bold animated mission title
-        const tt = easeOutCubic((elapsed - 11.4) / 0.5);
-        ctx.save();
-        ctx.translate(VIRTUAL_W / 2, 168);
-        ctx.scale(0.75 + tt * 0.25, 0.75 + tt * 0.25);
-        ctx.font = 'bold 56px Fredoka, sans-serif';
-        ctx.textAlign = 'center';
-        ctx.strokeStyle = INK;
-        ctx.lineWidth = 11;
-        ctx.strokeText('¡A RESCATAR A MAMÁ!', 0, 0);
-        ctx.fillStyle = '#FDE047';
-        ctx.fillText('¡A RESCATAR A MAMÁ!', 0, 0);
-        ctx.restore();
+        drawSheep(265, GROUND_Y - 38, { scale: 1.05, mood: 'determined', legPhase: 0, glowColor: '#FDE047' });
+        drawSkyBadge('¡A RESCATAR A MAMÁ!', '30 niveles · 3 héroes · ¡Toca para empezar!', '#FDE047', (elapsed - 15.0) / 0.45);
       }
 
-      // Draw sparks / stars / shockwave rings
+      // Particles
       for (const sp of sparks) {
         const a = clamp01(sp.life / sp.maxLife);
         ctx.save();
         ctx.globalAlpha = a;
         if (sp.shape === 'ring') {
           ctx.strokeStyle = sp.color;
-          ctx.lineWidth = Math.max(2, 12 * a);
+          ctx.lineWidth = Math.max(2, 10 * a);
           ctx.beginPath();
           ctx.arc(sp.x, sp.y, sp.size, 0, Math.PI * 2);
           ctx.stroke();
@@ -1230,6 +1195,14 @@ export const IntroCutscene: React.FC<IntroCutsceneProps> = ({ onComplete, isComp
           drawHeart(sp.x, sp.y, sp.size / 12, sp.color);
         } else if (sp.shape === 'star') {
           drawStarShape(sp.x, sp.y, sp.size, sp.color);
+        } else if (sp.shape === 'wood') {
+          ctx.translate(sp.x, sp.y);
+          ctx.rotate(sp.life * 10);
+          ctx.fillStyle = sp.color;
+          ctx.strokeStyle = INK;
+          ctx.lineWidth = 2;
+          ctx.fillRect(-sp.size * 0.6, -sp.size * 0.3, sp.size * 1.2, sp.size * 0.6);
+          ctx.strokeRect(-sp.size * 0.6, -sp.size * 0.3, sp.size * 1.2, sp.size * 0.6);
         } else {
           ctx.fillStyle = sp.color;
           ctx.strokeStyle = INK;
@@ -1242,22 +1215,19 @@ export const IntroCutscene: React.FC<IntroCutsceneProps> = ({ onComplete, isComp
         ctx.restore();
       }
 
-      // Brief bright parry impact flash
-      if (elapsed >= 8.85 && elapsed < 9.15) {
-        const fa = (1 - (elapsed - 8.85) / 0.3) * 0.55;
+      if (elapsed >= 13.95 && elapsed < 14.22) {
+        const fa = (1 - (elapsed - 13.95) / 0.27) * 0.5;
         ctx.fillStyle = `rgba(255,255,255,${fa})`;
         ctx.fillRect(-300, -300, VIRTUAL_W + 600, VIRTUAL_H + 600);
       }
 
-      // Soft fade-out into Title Menu during final 0.5s
-      if (elapsed > DURATION - 0.55) {
-        const fa = clamp01((elapsed - (DURATION - 0.55)) / 0.55);
+      if (elapsed > DURATION - 0.5) {
+        const fa = clamp01((elapsed - (DURATION - 0.5)) / 0.5);
         ctx.fillStyle = `rgba(42, 31, 22, ${fa * 0.85})`;
         ctx.fillRect(-300, -300, VIRTUAL_W + 600, VIRTUAL_H + 600);
       }
 
       ctx.restore();
-
       rafId = requestAnimationFrame(render);
     };
 
@@ -1270,8 +1240,6 @@ export const IntroCutscene: React.FC<IntroCutsceneProps> = ({ onComplete, isComp
     };
   }, []);
 
-  const activeCaption = CAPTIONS[captionIndex] ?? CAPTIONS[0];
-
   return (
     <div
       role="button"
@@ -1283,7 +1251,6 @@ export const IntroCutscene: React.FC<IntroCutsceneProps> = ({ onComplete, isComp
     >
       <canvas ref={canvasRef} className="block h-full w-full" />
 
-      {/* Thin top progress bar (updated smoothly via DOM ref) */}
       <div className="pointer-events-none fixed inset-x-0 top-0 z-10 h-1.5 bg-black/35">
         <div
           ref={progressBarRef}
@@ -1292,34 +1259,9 @@ export const IntroCutscene: React.FC<IntroCutsceneProps> = ({ onComplete, isComp
         />
       </div>
 
-      {/* Skip hint pill in top-right */}
       <div className="pointer-events-none fixed top-[max(0.75rem,env(safe-area-inset-top))] right-[max(0.9rem,env(safe-area-inset-right))] z-10 flex items-center gap-1.5 rounded-xl border-2 border-[#3B2414] bg-[#FFF8E7]/95 px-3 py-1.5 text-xs font-bold text-[#3B2414] shadow-[0_3px_0_#3b2414]">
         <span>Toca para saltar</span>
         <FastForward className="h-3.5 w-3.5 text-amber-600" />
-      </div>
-
-      {/* Story subtitle caption (kept cleanly above Powered by Netlify badge!) */}
-      <div
-        className={`pointer-events-none fixed inset-x-0 z-10 flex justify-center px-4 ${
-          isCompactLandscape
-            ? 'bottom-[max(4.75rem,calc(env(safe-area-inset-bottom)+4rem))]'
-            : 'bottom-[max(5.25rem,calc(env(safe-area-inset-bottom)+4.5rem))]'
-        }`}
-      >
-        <div
-          className={`max-w-2xl rounded-2xl border-[3px] border-[#3B2414] bg-[#2A1F16]/88 text-center shadow-[0_4px_0_#1a120b] backdrop-blur-[2px] ${
-            isCompactLandscape ? 'px-3.5 py-1.5' : 'px-5 py-2.5'
-          }`}
-        >
-          <p
-            className={`font-display font-bold leading-snug tracking-wide ${
-              isCompactLandscape ? 'text-sm' : 'text-base sm:text-xl'
-            }`}
-            style={{ color: activeCaption.accent }}
-          >
-            {activeCaption.text}
-          </p>
-        </div>
       </div>
     </div>
   );
