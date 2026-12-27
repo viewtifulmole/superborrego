@@ -168,6 +168,9 @@ export function renderGameWorld(rc: RenderContext) {
   // Floating Texts
   drawFloatingTexts(ctx, rc.texts);
 
+  // Right-edge warning indicators so players always see where enemies and shots come from
+  drawIncomingWarnings(ctx, w, groundY, rc.enemies, rc.projectiles, time);
+
   // Evolution flash overlay
   if (rc.player.evolutionFlash > 0) {
     ctx.fillStyle = `rgba(255, 245, 175, ${Math.min(0.42, rc.player.evolutionFlash * 0.5)})`;
@@ -175,6 +178,90 @@ export function renderGameWorld(rc: RenderContext) {
   }
 
   ctx.restore();
+}
+
+function drawIncomingWarnings(
+  ctx: CanvasRenderingContext2D,
+  w: number,
+  groundY: number,
+  enemies: Enemy[],
+  projectiles: Projectile[],
+  time: number
+) {
+  const indicators: Array<{ y: number; color: string; isParry: boolean }> = [];
+
+  for (const e of enemies) {
+    if (!e.alive) continue;
+    if (e.x > w - 16 && e.x < w + 260) {
+      indicators.push({
+        y: Math.max(48, Math.min(groundY - 28, e.y)),
+        color: '#EF4444',
+        isParry: false,
+      });
+    }
+  }
+
+  for (const p of projectiles) {
+    if (p.owner !== 'enemy' || p.parried) continue;
+    if (p.x > w - 12 && p.x < w + 220) {
+      const isParry = p.kind === 'parry_orb';
+      indicators.push({
+        y: Math.max(48, Math.min(groundY - 28, p.y)),
+        color: isParry ? '#F472B6' : '#F59E0B',
+        isParry,
+      });
+    }
+  }
+
+  if (indicators.length === 0) return;
+
+  // Deduplicate indicators that sit very close vertically
+  const merged: Array<{ y: number; color: string; isParry: boolean }> = [];
+  for (const ind of indicators) {
+    const existing = merged.find((m) => Math.abs(m.y - ind.y) < 38);
+    if (!existing) {
+      merged.push(ind);
+    } else if (ind.isParry) {
+      existing.isParry = true;
+      existing.color = '#F472B6';
+    }
+  }
+
+  const pulse = 0.88 + Math.sin(time * 16) * 0.12;
+  for (const ind of merged.slice(0, 4)) {
+    const cx = w - 26;
+    const cy = ind.y;
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.scale(pulse, pulse);
+
+    // Rounded warning pill badge
+    ctx.fillStyle = ind.color;
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(0, 0, 15, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Pointer chevron pointing right (source direction)
+    ctx.beginPath();
+    ctx.moveTo(13, -7);
+    ctx.lineTo(22, 0);
+    ctx.lineTo(13, 7);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Crisp exclamation mark
+    ctx.fillStyle = '#FFFFFF';
+    ctx.font = 'bold 18px Fredoka, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(ind.isParry ? '★' : '!', 0, 1);
+
+    ctx.restore();
+  }
 }
 
 function drawCloud(ctx: CanvasRenderingContext2D, x: number, y: number, s: number, fill = '#FFFFFF', outline = 'rgba(59,36,20,0.08)') {

@@ -24,6 +24,7 @@ import type {
 } from './types';
 
 const VIRTUAL_H = 540;
+const MIN_VIEW_W = 860;
 const GROUND_H = 84;
 const GROUND_Y = VIRTUAL_H - GROUND_H;
 const GRAVITY = 1580;
@@ -44,6 +45,8 @@ export class SuperBorregoEngine {
 
   private viewW = 960;
   private viewH = VIRTUAL_H;
+  private renderScale = 1;
+  private renderOffsetY = 0;
   private dpr = 1;
 
   private screen: GameScreen = 'TITLE_MENU';
@@ -112,6 +115,7 @@ export class SuperBorregoEngine {
 
     this.resizeHandler = () => this.resize();
     window.addEventListener('resize', this.resizeHandler);
+    window.addEventListener('orientationchange', this.resizeHandler);
     this.resize();
     this.emitHud();
     this.startLoop();
@@ -191,8 +195,22 @@ export class SuperBorregoEngine {
     this.canvas.style.height = `${cssH}px`;
 
     this.viewH = VIRTUAL_H;
-    this.viewW = Math.max(420, (cssW / Math.max(1, cssH)) * VIRTUAL_H);
-    this.player.x = Math.max(105, Math.min(230, this.viewW * 0.21));
+    const rawViewW = (cssW / Math.max(1, cssH)) * VIRTUAL_H;
+    if (rawViewW < MIN_VIEW_W) {
+      // On narrow / portrait screens, fit MIN_VIEW_W horizontally so enemies,
+      // bosses, and incoming shots are always visible with full reaction time.
+      this.viewW = MIN_VIEW_W;
+      this.renderScale = this.canvas.width / MIN_VIEW_W;
+      const visibleWorldH = this.canvas.height / Math.max(0.0001, this.renderScale);
+      // Place the playfield slightly above vertical center so touch buttons sit below the ground.
+      this.renderOffsetY = Math.max(0, (visibleWorldH - VIRTUAL_H) * 0.36);
+    } else {
+      // Widescreen / landscape: full-bleed vertical fit.
+      this.viewW = rawViewW;
+      this.renderScale = this.canvas.height / VIRTUAL_H;
+      this.renderOffsetY = 0;
+    }
+    this.player.x = Math.max(115, Math.min(230, this.viewW * 0.21));
   }
 
   destroy() {
@@ -201,6 +219,7 @@ export class SuperBorregoEngine {
       this.rafId = null;
     }
     window.removeEventListener('resize', this.resizeHandler);
+    window.removeEventListener('orientationchange', this.resizeHandler);
     sound.stopMusic();
   }
 
@@ -325,10 +344,18 @@ export class SuperBorregoEngine {
 
   togglePause() {
     if (this.screen === 'PLAYING') {
+      this.setPaused(true);
+    } else if (this.screen === 'PAUSED') {
+      this.setPaused(false);
+    }
+  }
+
+  setPaused(paused: boolean) {
+    if (paused && this.screen === 'PLAYING') {
       this.screen = 'PAUSED';
       sound.stopMusic();
       this.emitHud();
-    } else if (this.screen === 'PAUSED') {
+    } else if (!paused && this.screen === 'PAUSED') {
       this.screen = 'PLAYING';
       this.lastTs = performance.now();
       if (this.save.musicOn) sound.startMusic();
@@ -2114,9 +2141,25 @@ export class SuperBorregoEngine {
   }
 
   private render() {
-    const scale = this.canvas.height / VIRTUAL_H;
+    const scale = this.renderScale;
+    const offsetY = this.renderOffsetY;
     this.ctx.save();
     this.ctx.setTransform(scale, 0, 0, scale, 0, 0);
+
+    const visibleWorldH = this.canvas.height / Math.max(0.0001, scale);
+    if (offsetY > 0 || visibleWorldH > VIRTUAL_H + 1) {
+      // Seamless themed bands above and below the horizontal playfield on portrait screens
+      this.ctx.fillStyle = this.level.skyTop;
+      this.ctx.fillRect(0, 0, this.viewW, offsetY + 4);
+      this.ctx.fillStyle = this.level.groundMain;
+      this.ctx.fillRect(0, offsetY + VIRTUAL_H - 4, this.viewW, visibleWorldH - (offsetY + VIRTUAL_H) + 12);
+    }
+
+    this.ctx.save();
+    this.ctx.beginPath();
+    this.ctx.rect(0, offsetY, this.viewW, VIRTUAL_H);
+    this.ctx.clip();
+    this.ctx.translate(0, offsetY);
 
     const shakeX = this.shakeMag > 0 ? (Math.random() - 0.5) * this.shakeMag * 2 : 0;
     const shakeY = this.shakeMag > 0 ? (Math.random() - 0.5) * this.shakeMag * 2 : 0;
@@ -2143,6 +2186,7 @@ export class SuperBorregoEngine {
       shakeY,
     });
 
+    this.ctx.restore();
     this.ctx.restore();
   }
 
