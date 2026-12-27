@@ -1,0 +1,6 @@
+{
+  "name": "Súper Borrego",
+  "description": "Videojuego arcade tipo flappy y runner donde un borrego salta cajas, evoluciona en 5 fases con jeringas hasta ser un Carnero Titán y embiste obstáculos y enemigos en 9 escenarios.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
