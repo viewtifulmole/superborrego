@@ -14,6 +14,7 @@ import {
   loadSaveData,
   writeSaveData,
 } from './storage';
+import { getGroundSlope, getGroundY } from './terrain';
 import type {
   BossConfig,
   BossState,
@@ -1007,14 +1008,15 @@ export class SuperBorregoEngine {
       if (p.vy < 0) p.vy = 0;
     }
 
-    const footY = GROUND_Y - p.radius * 0.88;
+    const localGroundY = this.getGroundY(p.x);
+    const footY = localGroundY - p.radius * 0.88;
     p.grounded = false;
     p.onObstacle = false;
     if (p.y >= footY) {
       if (p.vy > 240) {
         p.squashX = 1.18;
         p.squashY = 0.84;
-        this.spawnDust(p.x, GROUND_Y - 2, 4);
+        this.spawnDust(p.x, localGroundY - 2, 4);
       }
       p.y = footY;
       p.vy = 0;
@@ -1023,7 +1025,8 @@ export class SuperBorregoEngine {
     }
 
     p.legCycle += speed * dt * 0.045;
-    const targetRot = p.ramTimer > 0 ? 0.14 : p.grounded ? 0 : Math.max(-0.34, Math.min(0.32, p.vy * 0.00055));
+    const slopeTilt = p.grounded ? getGroundSlope(this.level.id, this.scroll, p.x) : 0;
+    const targetRot = p.ramTimer > 0 ? 0.14 : p.grounded ? slopeTilt : Math.max(-0.34, Math.min(0.32, p.vy * 0.00055));
     p.rotation += (targetRot - p.rotation) * Math.min(1, dt * 10);
 
     if (!p.grounded && p.flapTrailTimer > 0 && Math.random() < 0.7) {
@@ -1143,7 +1146,7 @@ export class SuperBorregoEngine {
     // Vertical patrolling movement (faster in Phase 2!)
     b.moveTimer += dt * (b.phase === 2 ? 1.55 : 1.0);
     const minY = 128;
-    const maxY = GROUND_Y - 78;
+    const maxY = this.getGroundY(b.x) - 78;
     const midY = (minY + maxY) / 2;
     const amp = (maxY - minY) * 0.44;
     b.y = midY + Math.sin(b.moveTimer * 1.45) * amp;
@@ -1552,49 +1555,55 @@ export class SuperBorregoEngine {
       }
     };
 
+    const baseGy = (x: number) => this.getGroundY(x);
     if (rand < 0.2) {
-      addSack(startX - 52, GROUND_Y);
-      addCrate(startX, GROUND_Y);
-      addCrate(startX + 56, GROUND_Y);
-      addCrate(startX + 28, GROUND_Y - 54);
-      addCoinArc(startX + 28, GROUND_Y - 178, 3);
+      const gx = baseGy(startX + 28);
+      addSack(startX - 52, baseGy(startX - 52));
+      addCrate(startX, baseGy(startX));
+      addCrate(startX + 56, baseGy(startX + 56));
+      addCrate(startX + 28, gx - 54);
+      addCoinArc(startX + 28, gx - 178, 3);
     } else if (rand < 0.38) {
-      addCrate(startX, GROUND_Y);
-      addCrate(startX + 56, GROUND_Y);
-      addCrate(startX + 28, GROUND_Y - 54);
-      addSack(startX + 27, GROUND_Y - 108, true);
+      const gx = baseGy(startX + 28);
+      addCrate(startX, baseGy(startX));
+      addCrate(startX + 56, baseGy(startX + 56));
+      addCrate(startX + 28, gx - 54);
+      addSack(startX + 27, gx - 108, true);
       this.items.push({
         id: this.nextEntityId++,
         kind: 'clover',
         x: startX + 55,
-        y: GROUND_Y - 196,
-        baseY: GROUND_Y - 196,
+        y: gx - 196,
+        baseY: gx - 196,
         r: 18,
         bobOffset: Math.random() * 4,
         collected: false,
       });
     } else if (rand < 0.58) {
-      addCrate(startX, GROUND_Y);
-      addCrate(startX + 56, GROUND_Y);
-      addSack(startX, GROUND_Y - 54);
-      addCrate(startX + 56, GROUND_Y - 54);
-      addCrate(startX + 56, GROUND_Y - 108);
+      const g1 = baseGy(startX);
+      const g2 = baseGy(startX + 56);
+      addCrate(startX, g1);
+      addCrate(startX + 56, g2);
+      addSack(startX, g1 - 54);
+      addCrate(startX + 56, g2 - 54);
+      addCrate(startX + 56, g2 - 108);
       this.items.push({
         id: this.nextEntityId++,
         kind: 'star',
         x: startX + 83,
-        y: GROUND_Y - 210,
-        baseY: GROUND_Y - 210,
+        y: g2 - 210,
+        baseY: g2 - 210,
         r: 19,
         bobOffset: Math.random() * 3,
         collected: false,
       });
     } else if (rand < 0.74) {
-      addCrate(startX, GROUND_Y);
-      addCrate(startX + 56, GROUND_Y);
-      addCrate(startX + 112, GROUND_Y);
-      addCrate(startX + 56, GROUND_Y - 54);
-      addCoinArc(startX + 56, GROUND_Y - 165, 4);
+      const gx = baseGy(startX + 56);
+      addCrate(startX, baseGy(startX));
+      addCrate(startX + 56, gx);
+      addCrate(startX + 112, baseGy(startX + 112));
+      addCrate(startX + 56, gx - 54);
+      addCoinArc(startX + 56, gx - 165, 4);
     } else if (rand < 0.88) {
       const beamY = GROUND_Y - 200;
       this.obstacles.push({
@@ -1690,9 +1699,10 @@ export class SuperBorregoEngine {
       const spec = getLevelEnemySpec(this.level.id, wantFlying);
       const kind = spec.baseKind;
       const ex = startX + 205 + Math.random() * 85;
+      const eFloor = this.getGroundY(ex);
       const ey = spec.isFlying
-        ? GROUND_Y - (140 + Math.random() * 125)
-        : GROUND_Y - (kind === 'pig' || kind === 'wolf' || kind === 'caiman' || kind === 'jaguar' ? 24 : 18);
+        ? eFloor - (140 + Math.random() * 125)
+        : eFloor - (kind === 'pig' || kind === 'wolf' || kind === 'caiman' || kind === 'jaguar' ? 24 : 18);
 
       this.enemies.push({
         id: this.nextEntityId++,
@@ -1719,6 +1729,10 @@ export class SuperBorregoEngine {
     }
   }
 
+  private getGroundY(screenX: number): number {
+    return getGroundY(this.level.id, GROUND_Y, this.scroll, screenX);
+  }
+
   private updateObstacles(dt: number, speed: number, prevBottom: number) {
     const p = this.player;
     const pCfg = getPhaseConfig(p.phase);
@@ -1726,7 +1740,11 @@ export class SuperBorregoEngine {
 
     for (const obs of this.obstacles) {
       if (obs.broken) continue;
+      const prevFloor = this.getGroundY(obs.x + obs.w * 0.5);
       obs.x -= speed * dt;
+      if (obs.kind !== 'overhead_beam') {
+        obs.y += this.getGroundY(obs.x + obs.w * 0.5) - prevFloor;
+      }
       if (obs.hitFlash > 0) obs.hitFlash -= dt;
 
       const pLeft = p.x - pr;
@@ -1772,10 +1790,11 @@ export class SuperBorregoEngine {
     for (const h of this.hazards) {
       h.x -= speed * dt;
       // Trigger damage when player steps into bubbling BBQ sauce, hot embers, or consomé
-      const onFloor = pBottom >= GROUND_Y - 10;
+      const hzGroundY = this.getGroundY(h.x + h.w * 0.5);
+      const onFloor = pBottom >= hzGroundY - 10;
       const overlapX = p.x + p.radius * 0.55 > h.x + 8 && p.x - p.radius * 0.55 < h.x + h.w - 8;
       if (onFloor && overlapX && p.ramTimer <= 0 && p.overloadTimer <= 0 && p.mutantTimer <= 0) {
-        this.damagePlayer(p.x, GROUND_Y - 8);
+        this.damagePlayer(p.x, hzGroundY - 8);
         const label =
           h.kind === 'bbq_puddle' ? '¡SALSA BBQ!' : h.kind === 'embers' ? '¡BRASAS!' : '¡CONSOMÉ!';
         const color = h.kind === 'bbq_puddle' ? '#FB923C' : h.kind === 'embers' ? '#F87171' : '#FDE047';
@@ -1827,6 +1846,7 @@ export class SuperBorregoEngine {
       if (!e.alive) continue;
       e.x -= (speed + e.vx) * dt;
 
+      const eGroundY = this.getGroundY(e.x);
       if (e.kind === 'bat' || e.kind === 'pigeon' || e.kind === 'robot') {
         e.y = e.baseY + Math.sin(this.time * 4.2 + e.phase) * 38;
       } else if (e.kind === 'eagle' || e.kind === 'toucan') {
@@ -1834,42 +1854,45 @@ export class SuperBorregoEngine {
         e.y = e.baseY + Math.sin(this.time * 3.1 + e.phase) * 56;
       } else if (e.kind === 'pig' || e.kind === 'frog') {
         e.hopTimer -= dt;
-        if (e.hopTimer <= 0 && e.y >= GROUND_Y - 24) {
+        if (e.hopTimer <= 0 && e.y >= eGroundY - 24) {
           e.vy = e.kind === 'frog' ? -360 : -290;
           e.hopTimer = 1.35 + Math.random() * 0.9;
         }
         e.vy += 980 * dt;
         e.y += e.vy * dt;
-        if (e.y >= GROUND_Y - 24) {
-          e.y = GROUND_Y - 24;
+        if (e.y >= eGroundY - 24) {
+          e.y = eGroundY - 24;
           e.vy = 0;
         }
       } else if (e.kind === 'wolf' || e.kind === 'jaguar' || e.kind === 'shiba_ninja' || e.kind === 'cat') {
         // Fierce lunging leaps!
         e.hopTimer -= dt;
-        if (e.hopTimer <= 0 && e.y >= GROUND_Y - 24) {
+        if (e.hopTimer <= 0 && e.y >= eGroundY - 24) {
           e.vy = -345;
           e.hopTimer = 1.1 + Math.random() * 0.65;
         }
         e.vy += 1080 * dt;
         e.y += e.vy * dt;
-        if (e.y >= GROUND_Y - 24) {
-          e.y = GROUND_Y - 24;
+        if (e.y >= eGroundY - 24) {
+          e.y = eGroundY - 24;
           e.vy = 0;
         }
       } else if (e.kind === 'raccoon' || e.kind === 'squirrel' || e.kind === 'hamster') {
         // Quick scampering skips
         e.hopTimer -= dt;
-        if (e.hopTimer <= 0 && e.y >= GROUND_Y - 20) {
+        if (e.hopTimer <= 0 && e.y >= eGroundY - 20) {
           e.vy = -220;
           e.hopTimer = 0.85 + Math.random() * 0.65;
         }
         e.vy += 1020 * dt;
         e.y += e.vy * dt;
-        if (e.y >= GROUND_Y - 20) {
-          e.y = GROUND_Y - 20;
+        if (e.y >= eGroundY - 20) {
+          e.y = eGroundY - 20;
           e.vy = 0;
         }
+      } else {
+        // Non-hopping ground enemies (rat, caiman, crab, snake) hug the slope smoothly!
+        e.y = eGroundY - 18;
       }
 
       // Enemies fire diverse food/BBQ projectiles aggressively while on screen (including parryable shots!)

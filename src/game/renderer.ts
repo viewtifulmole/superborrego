@@ -8,9 +8,22 @@ import {
   drawExtraEnemy,
 } from './heroRenderer';
 import { drawEnemyAccessory } from './levelEnemies';
+import {
+  drawAjuscoBg,
+  drawAjuscoGround,
+  drawArcosRemediosBg,
+  drawArcosRemediosGround,
+  drawCyclistRoadBg,
+  drawCyclistRoadGround,
+  drawDirtyRiverBg,
+  drawDirtyRiverGround,
+  drawTeotihuacanBg,
+  drawTeotihuacanGround,
+} from './newLevelBgs';
 import { drawRedesignedSkin } from './skinRenderer';
 import { drawSkinProjectile } from './skinProjectiles';
 import { getSkinById } from './skins';
+import { getGroundY } from './terrain';
 import type {
   BossState,
   Collectible,
@@ -111,20 +124,35 @@ export function renderGameWorld(rc: RenderContext) {
     case 'restaurant':
       drawRestaurantBg(ctx, w, groundY, scroll, time);
       break;
+    case 'market':
+      drawArcosRemediosBg(ctx, w, groundY, scroll, time);
+      break;
+    case 'volcano':
+      drawDirtyRiverBg(ctx, w, groundY, scroll, time);
+      break;
+    case 'museum':
+      drawTeotihuacanBg(ctx, w, groundY, scroll, time);
+      break;
+    case 'space':
+      drawCyclistRoadBg(ctx, w, groundY, scroll, time);
+      break;
+    case 'memeland':
+      drawAjuscoBg(ctx, w, groundY, scroll, time);
+      break;
   }
 
-  // Ground strip
+  // Ground strip (curved sloped road for El Ajusco, foaming dirty river, asphalt, stone causeway!)
   drawGround(ctx, w, h, groundY, scroll, time, level);
 
   // Ground Hazards (bubbling BBQ sauce puddles, embers, consomé!)
   for (const hz of rc.hazards) {
     if (hz.x + hz.w < -40 || hz.x > w + 40) continue;
-    drawGroundHazard(ctx, hz, groundY, time);
+    drawGroundHazard(ctx, hz, getGroundY(level.id, groundY, scroll, hz.x + hz.w / 2), time);
   }
 
   // Finish gate if approaching
   if (rc.finishX !== null && rc.finishX < w + 160 && rc.finishX > -160) {
-    drawFinishGate(ctx, rc.finishX, groundY, time);
+    drawFinishGate(ctx, rc.finishX, getGroundY(level.id, groundY, scroll, rc.finishX), time);
   }
 
   // Obstacles
@@ -1161,9 +1189,30 @@ function drawGround(
   h: number,
   groundY: number,
   scroll: number,
-  _time: number,
+  time: number,
   level: LevelConfig
 ) {
+  if (level.id === 'market') {
+    drawArcosRemediosGround(ctx, w, h, groundY, scroll, level);
+    return;
+  }
+  if (level.id === 'volcano') {
+    drawDirtyRiverGround(ctx, w, h, groundY, scroll, time);
+    return;
+  }
+  if (level.id === 'museum') {
+    drawTeotihuacanGround(ctx, w, h, groundY, scroll, level);
+    return;
+  }
+  if (level.id === 'space') {
+    drawCyclistRoadGround(ctx, w, h, groundY, scroll);
+    return;
+  }
+  if (level.id === 'memeland') {
+    drawAjuscoGround(ctx, w, h, groundY, scroll, time);
+    return;
+  }
+
   // Ground body
   ctx.fillStyle = level.groundMain;
   ctx.fillRect(0, groundY, w, h - groundY + 20);
