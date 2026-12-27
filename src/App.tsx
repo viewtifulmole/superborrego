@@ -482,12 +482,14 @@ export default function App() {
             </div>
           )}
 
-          {/* Tactile Touch Controls (Bottom Corners with safe-area insets) */}
+          {/* Tactile Touch Controls (Raised above bottom-right hosting badges + safe-area insets) */}
           <div
             className={`pointer-events-none fixed inset-x-0 z-20 flex items-end justify-between pl-[max(0.9rem,env(safe-area-inset-left))] pr-[max(0.9rem,env(safe-area-inset-right))] sm:pl-[max(1.75rem,env(safe-area-inset-left))] sm:pr-[max(1.75rem,env(safe-area-inset-right))] ${
               orientation.isPortrait
-                ? 'bottom-[max(1.75rem,env(safe-area-inset-bottom))]'
-                : 'bottom-[max(0.65rem,env(safe-area-inset-bottom))] sm:bottom-[max(1.1rem,env(safe-area-inset-bottom))]'
+                ? 'bottom-[max(5.5rem,calc(env(safe-area-inset-bottom)+4.5rem))]'
+                : orientation.isCompactLandscape
+                  ? 'bottom-[max(3.85rem,calc(env(safe-area-inset-bottom)+3.35rem))]'
+                  : 'bottom-[max(4.5rem,calc(env(safe-area-inset-bottom)+3.75rem))] sm:bottom-[max(4.75rem,calc(env(safe-area-inset-bottom)+3.75rem))]'
             }`}
           >
             <button
