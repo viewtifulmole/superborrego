@@ -34,6 +34,7 @@ import { PWAInstallBanner, PWAInstallButton } from './components/PWAInstallButto
 import { SkinsShopModal } from './components/SkinsShopModal';
 import { BOSSES, getHeroPhases, getLevelsForHero, HERO_META } from './game/data';
 import { SuperBorregoEngine } from './game/engine';
+import { hapticTap } from './game/haptics';
 import { LEVEL_ENEMIES } from './game/levelEnemies';
 import { getHeroCompletedCount, getTotalCompletedCount, isLevelCompleted, isLevelUnlocked } from './game/storage';
 import type { GameDifficulty, HeroId, HudSnapshot, LevelId, SaveData } from './game/types';
@@ -221,10 +222,12 @@ export default function App() {
     if (hud.screen !== 'PLAYING') return;
     if (e.button === 2) {
       e.preventDefault();
+      hapticTap();
       engineRef.current?.spit();
       return;
     }
     if (e.button !== 0 && e.pointerType === 'mouse') return;
+    hapticTap();
     engineRef.current?.jump();
   };
 
@@ -519,6 +522,7 @@ export default function App() {
               type="button"
               onPointerDown={(e) => {
                 e.stopPropagation();
+                hapticTap();
                 engineRef.current?.jump();
               }}
               className={`pointer-events-auto flex flex-col items-center justify-center rounded-2xl border-[3px] border-[#3B2414] bg-gradient-to-b from-sky-300 to-sky-500 text-white game-btn-shadow transition-transform ${
@@ -547,6 +551,7 @@ export default function App() {
                 type="button"
                 onPointerDown={(e) => {
                   e.stopPropagation();
+                  hapticTap();
                   engineRef.current?.spit();
                 }}
                 className={`relative flex flex-col items-center justify-center rounded-2xl border-[3px] border-[#3B2414] text-white game-btn-shadow transition-transform ${
@@ -588,6 +593,7 @@ export default function App() {
                 type="button"
                 onPointerDown={(e) => {
                   e.stopPropagation();
+                  hapticTap();
                   engineRef.current?.ram();
                 }}
                 disabled={!hud.parryNearby && hud.ramReadyPct < 100}

@@ -1,4 +1,5 @@
 import { sound } from './audio';
+import { hapticHit, hapticParry, hapticRam, hapticShield } from './haptics';
 import { getBossConfig, getHeroPhaseConfig, getLevelConfig, getPhaseConfig, HERO_META, HYDRA_SHEEP_BOSS, LEVELS } from './data';
 import { getLevelEnemySpec } from './levelEnemies';
 import { renderGameWorld } from './renderer';
@@ -639,6 +640,7 @@ export class SuperBorregoEngine {
     p.squashY = 0.78;
     this.shakeMag = Math.max(this.shakeMag, p.phase >= 4 ? 7 : 3);
     sound.playRam();
+    hapticRam();
 
     this.particles.push({
       x: p.x + 24,
@@ -720,6 +722,7 @@ export class SuperBorregoEngine {
     this.hitstopTimer = 0.068;
     this.shakeMag = Math.max(this.shakeMag, 9);
     sound.playParry();
+    hapticParry();
 
     this.spawnStarBurst(orb.x, orb.y, '#F472B6', 14);
     this.spawnStarBurst(orb.x, orb.y, '#22D3EE', 10);
@@ -2177,6 +2180,7 @@ export class SuperBorregoEngine {
       p.shieldActive = false;
       p.invulnTimer = 1.0;
       sound.playSmash(false);
+      hapticShield();
       this.shakeMag = 8;
       this.spawnStarBurst(p.x, p.y, '#FACC15', 14);
       this.spawnText(p.x, p.y - 36, '¡ESCUDO!', '#FDE047', 21);
@@ -2189,9 +2193,10 @@ export class SuperBorregoEngine {
     p.vy = -290;
     this.combo = 1;
     this.comboTimer = 0;
-    this.shakeMag = 12;
-    this.hitstopTimer = 0.06;
+    this.shakeMag = 16;
+    this.hitstopTimer = 0.065;
     sound.playHurt();
+    hapticHit();
     this.spawnText(p.x, p.y - 34, '¡OUCH!', '#F87171', 24);
     this.spawnDust(hx, hy, 8);
 
