@@ -33,11 +33,11 @@ function getOrientationSnapshot() {
       isFullscreen: false,
     };
   }
-  const w = window.innerWidth;
-  const h = window.innerHeight;
+  const w = Math.min(window.innerWidth, window.visualViewport?.width ?? window.innerWidth);
+  const h = Math.min(window.innerHeight, window.visualViewport?.height ?? window.innerHeight);
   const isPortrait = h > w;
   const isMobile = detectIsMobile();
-  const isCompactLandscape = !isPortrait && h <= 520;
+  const isCompactLandscape = !isPortrait && h <= 540;
   const isFullscreen = Boolean(
     document.fullscreenElement ||
       (document as Document & { webkitFullscreenElement?: Element | null }).webkitFullscreenElement
@@ -64,12 +64,14 @@ export function useMobileOrientation(): MobileOrientationState {
 
     window.addEventListener('resize', update);
     window.addEventListener('orientationchange', onOrientationChange);
+    window.visualViewport?.addEventListener('resize', update);
     document.addEventListener('fullscreenchange', update);
     document.addEventListener('webkitfullscreenchange', update);
 
     return () => {
       window.removeEventListener('resize', update);
       window.removeEventListener('orientationchange', onOrientationChange);
+      window.visualViewport?.removeEventListener('resize', update);
       document.removeEventListener('fullscreenchange', update);
       document.removeEventListener('webkitfullscreenchange', update);
     };

@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Download, Share, X } from 'lucide-react';
 import { usePWAInstall } from '../hooks/usePWAInstall';
 
-export const PWAInstallButton: React.FC = () => {
+export const PWAInstallButton: React.FC<{ compact?: boolean }> = ({ compact = false }) => {
   const { isInstallable, isInstalled, isIOS, install } = usePWAInstall();
   const [showIOSGuide, setShowIOSGuide] = useState(false);
 
@@ -10,16 +10,20 @@ export const PWAInstallButton: React.FC = () => {
     return null;
   }
 
+  const btnClass = compact
+    ? 'flex h-7 items-center gap-1 rounded-lg border-2 border-[#3B2414] bg-gradient-to-b from-sky-300 to-sky-500 px-2 text-[11px] font-bold text-white shadow-[0_2px_0_#3b2414] active:translate-y-0.5 whitespace-nowrap'
+    : 'flex h-9 items-center gap-1.5 rounded-xl border-2 border-[#3B2414] bg-gradient-to-b from-sky-300 to-sky-500 px-3 text-xs font-bold text-white shadow-[0_3px_0_#3b2414] active:translate-y-0.5 whitespace-nowrap';
+
   if (isInstallable) {
     return (
       <button
         type="button"
         onClick={install}
-        className="flex h-9 items-center gap-1.5 rounded-xl border-2 border-[#3B2414] bg-gradient-to-b from-sky-300 to-sky-500 px-3 text-xs font-bold text-white shadow-[0_3px_0_#3b2414] active:translate-y-0.5 whitespace-nowrap"
+        className={btnClass}
         aria-label="Instalar aplicación"
       >
         <Download className="h-3.5 w-3.5" strokeWidth={2.5} />
-        Instalar app
+        {compact ? 'Instalar' : 'Instalar app'}
       </button>
     );
   }
@@ -30,7 +34,7 @@ export const PWAInstallButton: React.FC = () => {
         <button
           type="button"
           onClick={() => setShowIOSGuide(true)}
-          className="flex h-9 items-center gap-1.5 rounded-xl border-2 border-[#3B2414] bg-gradient-to-b from-sky-300 to-sky-500 px-3 text-xs font-bold text-white shadow-[0_3px_0_#3b2414] active:translate-y-0.5 whitespace-nowrap"
+          className={btnClass}
           aria-label="Instalar en iPhone o iPad"
         >
           <Share className="h-3.5 w-3.5" strokeWidth={2.5} />

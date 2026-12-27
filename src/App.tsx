@@ -482,14 +482,12 @@ export default function App() {
             </div>
           )}
 
-          {/* Tactile Touch Controls (Raised above bottom-right hosting badges + safe-area insets) */}
+          {/* Tactile Touch Controls (Always cleared above bottom-right Powered by Netlify badge + safe-area) */}
           <div
-            className={`pointer-events-none fixed inset-x-0 z-20 flex items-end justify-between pl-[max(0.9rem,env(safe-area-inset-left))] pr-[max(0.9rem,env(safe-area-inset-right))] sm:pl-[max(1.75rem,env(safe-area-inset-left))] sm:pr-[max(1.75rem,env(safe-area-inset-right))] ${
+            className={`pointer-events-none fixed inset-x-0 z-30 flex items-end justify-between pl-[max(0.85rem,env(safe-area-inset-left))] pr-[max(0.85rem,env(safe-area-inset-right))] sm:pl-[max(1.5rem,env(safe-area-inset-left))] sm:pr-[max(1.5rem,env(safe-area-inset-right))] ${
               orientation.isPortrait
                 ? 'bottom-[max(5.5rem,calc(env(safe-area-inset-bottom)+4.5rem))]'
-                : orientation.isCompactLandscape
-                  ? 'bottom-[max(3.85rem,calc(env(safe-area-inset-bottom)+3.35rem))]'
-                  : 'bottom-[max(4.5rem,calc(env(safe-area-inset-bottom)+3.75rem))] sm:bottom-[max(4.75rem,calc(env(safe-area-inset-bottom)+3.75rem))]'
+                : 'bottom-[max(5rem,calc(env(safe-area-inset-bottom)+4.5rem))]'
             }`}
           >
             <button
@@ -499,17 +497,26 @@ export default function App() {
                 engineRef.current?.jump();
               }}
               className={`pointer-events-auto flex flex-col items-center justify-center rounded-2xl border-[3px] border-[#3B2414] bg-gradient-to-b from-sky-300 to-sky-500 text-white game-btn-shadow transition-transform ${
-                orientation.isPortrait ? 'h-22 w-22' : orientation.isCompactLandscape ? 'h-16 w-16' : 'h-18 w-18 sm:h-20 sm:w-20'
+                orientation.isPortrait
+                  ? 'h-22 w-22'
+                  : orientation.isCompactLandscape
+                    ? 'h-[58px] w-[58px]'
+                    : 'h-18 w-18 sm:h-20 sm:w-20'
               }`}
               aria-label="Saltar"
             >
-              <ArrowUp className={`${orientation.isPortrait ? 'h-9 w-9' : 'h-7 w-7 sm:h-8 sm:w-8'} drop-shadow-[0_2px_0_#3b2414]`} strokeWidth={3} />
-              <span className="font-display text-[11px] font-bold tracking-wide text-outline-sm leading-none">
+              <ArrowUp
+                className={`${
+                  orientation.isPortrait ? 'h-9 w-9' : orientation.isCompactLandscape ? 'h-6 w-6' : 'h-7 w-7 sm:h-8 sm:w-8'
+                } drop-shadow-[0_2px_0_#3b2414]`}
+                strokeWidth={3}
+              />
+              <span className={`font-display font-bold tracking-wide text-outline-sm leading-none ${orientation.isCompactLandscape ? 'text-[9px]' : 'text-[11px]'}`}>
                 SALTAR
               </span>
             </button>
 
-            <div className="pointer-events-auto flex items-end gap-2.5 sm:gap-3">
+            <div className={`pointer-events-auto flex items-end ${orientation.isCompactLandscape ? 'gap-2' : 'gap-2.5 sm:gap-3'}`}>
               {/* ESCUPIR / FUEGO (Unlimited fire blasts while Borregomutado!) */}
               <button
                 type="button"
@@ -521,7 +528,7 @@ export default function App() {
                   orientation.isPortrait
                     ? 'h-20 w-20'
                     : orientation.isCompactLandscape
-                      ? 'h-14 w-14'
+                      ? 'h-[52px] w-[52px]'
                       : 'h-16 w-16 sm:h-18 sm:w-18'
                 } ${
                   hud.mutantActive
@@ -539,10 +546,14 @@ export default function App() {
                 ) : (
                   <Droplet className={`${orientation.isCompactLandscape ? 'h-5 w-5' : 'h-6 w-6'} fill-white drop-shadow-[0_2px_0_#3b2414]`} strokeWidth={2.5} />
                 )}
-                <span className="font-display text-[10px] font-bold tracking-wide text-outline-sm leading-none">
+                <span className={`font-display font-bold tracking-wide text-outline-sm leading-none ${orientation.isCompactLandscape ? 'text-[8.5px]' : 'text-[10px]'}`}>
                   {hud.mutantActive ? 'FUEGO' : 'ESCUPIR'}
                 </span>
-                <span className="absolute -top-2 -right-2 flex h-6 min-w-6 items-center justify-center rounded-full border-2 border-[#3B2414] bg-white px-1 font-display text-xs font-bold text-[#3B2414] tabular-nums">
+                <span
+                  className={`absolute -top-2 -right-2 flex items-center justify-center rounded-full border-2 border-[#3B2414] bg-white px-1 font-display font-bold text-[#3B2414] tabular-nums ${
+                    orientation.isCompactLandscape ? 'h-5 min-w-5 text-[10px]' : 'h-6 min-w-6 text-xs'
+                  }`}
+                >
                   {hud.mutantActive ? '∞' : hud.spitAmmo}
                 </span>
               </button>
@@ -559,7 +570,7 @@ export default function App() {
                   orientation.isPortrait
                     ? 'h-22 w-22'
                     : orientation.isCompactLandscape
-                      ? 'h-16 w-16'
+                      ? 'h-[58px] w-[58px]'
                       : 'h-18 w-18 sm:h-20 sm:w-20'
                 } ${
                   hud.parryNearby
@@ -579,10 +590,12 @@ export default function App() {
                   />
                 )}
                 <Zap
-                  className="relative z-10 h-7 w-7 fill-white drop-shadow-[0_2px_0_#3b2414]"
+                  className={`relative z-10 fill-white drop-shadow-[0_2px_0_#3b2414] ${
+                    orientation.isCompactLandscape ? 'h-5 w-5' : 'h-7 w-7'
+                  }`}
                   strokeWidth={2.5}
                 />
-                <span className="relative z-10 font-display text-[10px] font-bold tracking-wide text-outline-sm leading-none">
+                <span className={`relative z-10 font-display font-bold tracking-wide text-outline-sm leading-none ${orientation.isCompactLandscape ? 'text-[8.5px]' : 'text-[10px]'}`}>
                   {hud.parryNearby
                     ? '¡PARRY!'
                     : hud.phase >= 4
@@ -599,37 +612,49 @@ export default function App() {
 
       {/* TITLE MENU */}
       {hud.screen === 'TITLE_MENU' && (
-        <div className="fixed inset-0 z-30 flex items-center justify-center bg-[#2A1F16]/35 p-2.5 backdrop-blur-[2px] sm:p-4">
+        <div
+          className={`fixed inset-0 z-30 flex items-center justify-center bg-[#2A1F16]/35 backdrop-blur-[2px] ${
+            orientation.isCompactLandscape
+              ? 'px-3 pt-2 pb-[max(4rem,calc(env(safe-area-inset-bottom)+3.5rem))]'
+              : 'p-3 pb-[max(4.25rem,calc(env(safe-area-inset-bottom)+3.75rem))] sm:p-4 sm:pb-16'
+          }`}
+        >
           <div
-            className={`flex max-h-[94dvh] w-full max-w-2xl flex-col items-center overflow-y-auto rounded-3xl border-4 border-[#3B2414] bg-[#FFF8E7]/95 shadow-[0_10px_0_#3b2414,0_20px_40px_rgba(0,0,0,0.45)] ${
-              orientation.isCompactLandscape ? 'p-3.5' : 'p-5 sm:p-7'
+            className={`flex max-h-full w-full max-w-2xl flex-col items-center overflow-y-auto rounded-3xl border-4 border-[#3B2414] bg-[#FFF8E7]/95 shadow-[0_8px_0_#3b2414,0_16px_32px_rgba(0,0,0,0.45)] ${
+              orientation.isCompactLandscape ? 'px-3.5 py-2.5' : 'p-5 sm:p-7'
             }`}
           >
-            <div className="flex w-full items-center justify-between gap-2 sm:gap-3">
-              <div className="flex items-center gap-2 text-xs font-bold text-[#6B4423] tabular-nums sm:gap-3 sm:text-sm">
+            <div className="flex w-full items-center justify-between gap-2">
+              <div
+                className={`flex items-center gap-2 font-bold text-[#6B4423] tabular-nums ${
+                  orientation.isCompactLandscape ? 'text-[11px]' : 'text-xs sm:text-sm'
+                }`}
+              >
                 <span className="flex items-center gap-1">
-                  <Trophy className="h-4 w-4 text-amber-500" />
+                  <Trophy className={`${orientation.isCompactLandscape ? 'h-3.5 w-3.5' : 'h-4 w-4'} text-amber-500`} />
                   Récord {formatScore(save?.bestScore ?? hud.bestScore)}
                 </span>
                 <span aria-hidden="true">·</span>
                 <span className="flex items-center gap-1">
-                  <Coins className="h-4 w-4 text-yellow-500" />
+                  <Coins className={`${orientation.isCompactLandscape ? 'h-3.5 w-3.5' : 'h-4 w-4'} text-yellow-500`} />
                   {save?.totalCoins ?? hud.totalCoins}
                 </span>
               </div>
-              <div className="flex items-center gap-1.5 sm:gap-2">
-                <PWAInstallButton />
+              <div className="flex items-center gap-1.5">
+                <PWAInstallButton compact={orientation.isCompactLandscape} />
                 {orientation.isMobile && (
                   <button
                     type="button"
                     onClick={() => void orientation.toggleFullscreen()}
                     aria-label={orientation.isFullscreen ? 'Salir de pantalla completa' : 'Abrir en horizontal'}
-                    className="flex h-9 w-9 items-center justify-center rounded-xl border-2 border-[#3B2414] bg-sky-200 text-[#3B2414]"
+                    className={`flex items-center justify-center border-2 border-[#3B2414] bg-sky-200 text-[#3B2414] ${
+                      orientation.isCompactLandscape ? 'h-7 w-7 rounded-lg' : 'h-9 w-9 rounded-xl'
+                    }`}
                   >
                     {orientation.isFullscreen ? (
-                      <Minimize2 className="h-4 w-4" />
+                      <Minimize2 className={orientation.isCompactLandscape ? 'h-3.5 w-3.5' : 'h-4 w-4'} />
                     ) : (
-                      <Maximize2 className="h-4 w-4" />
+                      <Maximize2 className={orientation.isCompactLandscape ? 'h-3.5 w-3.5' : 'h-4 w-4'} />
                     )}
                   </button>
                 )}
@@ -637,30 +662,40 @@ export default function App() {
                   type="button"
                   onClick={() => engineRef.current?.toggleMusic()}
                   aria-label="Música"
-                  className={`flex h-9 w-9 items-center justify-center rounded-xl border-2 border-[#3B2414] ${
-                    hud.musicOn ? 'bg-amber-300 text-[#3B2414]' : 'bg-stone-200 text-stone-500'
-                  }`}
+                  className={`flex items-center justify-center border-2 border-[#3B2414] ${
+                    orientation.isCompactLandscape ? 'h-7 w-7 rounded-lg' : 'h-9 w-9 rounded-xl'
+                  } ${hud.musicOn ? 'bg-amber-300 text-[#3B2414]' : 'bg-stone-200 text-stone-500'}`}
                 >
-                  <Music className="h-4 w-4" />
+                  <Music className={orientation.isCompactLandscape ? 'h-3.5 w-3.5' : 'h-4 w-4'} />
                 </button>
                 <button
                   type="button"
                   onClick={() => engineRef.current?.toggleSound()}
                   aria-label="Sonido"
-                  className={`flex h-9 w-9 items-center justify-center rounded-xl border-2 border-[#3B2414] ${
-                    hud.soundOn ? 'bg-amber-300 text-[#3B2414]' : 'bg-stone-200 text-stone-500'
-                  }`}
+                  className={`flex items-center justify-center border-2 border-[#3B2414] ${
+                    orientation.isCompactLandscape ? 'h-7 w-7 rounded-lg' : 'h-9 w-9 rounded-xl'
+                  } ${hud.soundOn ? 'bg-amber-300 text-[#3B2414]' : 'bg-stone-200 text-stone-500'}`}
                 >
-                  {hud.soundOn ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4" />}
+                  {hud.soundOn ? (
+                    <Volume2 className={orientation.isCompactLandscape ? 'h-3.5 w-3.5' : 'h-4 w-4'} />
+                  ) : (
+                    <VolumeX className={orientation.isCompactLandscape ? 'h-3.5 w-3.5' : 'h-4 w-4'} />
+                  )}
                 </button>
               </div>
             </div>
 
-            <div className={`mt-2.5 flex w-full items-center gap-3.5 sm:mt-3 sm:flex-row sm:items-stretch sm:gap-6 ${orientation.isCompactLandscape ? 'flex-row items-stretch' : 'flex-col'}`}>
+            <div
+              className={`flex w-full ${
+                orientation.isCompactLandscape
+                  ? 'mt-2 flex-row items-center gap-3.5'
+                  : 'mt-3 flex-col items-center gap-4 sm:flex-row sm:items-stretch sm:gap-6'
+              }`}
+            >
               {/* Illustration Preview Card */}
               <div
                 className={`relative shrink-0 overflow-hidden rounded-2xl border-[3px] border-[#3B2414] bg-sky-200 shadow-inner ${
-                  orientation.isCompactLandscape ? 'w-[175px]' : 'w-full max-w-[260px] sm:w-[250px]'
+                  orientation.isCompactLandscape ? 'h-[146px] w-[148px]' : 'w-full max-w-[260px] sm:w-[250px]'
                 }`}
               >
                 {!heroImgFailed ? (
@@ -669,12 +704,12 @@ export default function App() {
                     alt="Súper Borrego brincando cajas y costales en la pradera"
                     referrerPolicy="no-referrer"
                     onError={() => setHeroImgFailed(true)}
-                    className={`${orientation.isCompactLandscape ? 'h-full max-h-[210px]' : 'h-36 sm:h-full'} w-full object-cover`}
+                    className={`${orientation.isCompactLandscape ? 'h-full' : 'h-36 sm:h-full'} w-full object-cover`}
                   />
                 ) : (
-                  <div className={`${orientation.isCompactLandscape ? 'h-full' : 'h-36 sm:h-full'} flex w-full flex-col items-center justify-center bg-gradient-to-b from-sky-300 to-lime-300 p-4 text-center`}>
-                    <Sparkles className="h-10 w-10 text-yellow-500" />
-                    <span className="font-display mt-2 text-lg font-bold text-[#3B2414]">
+                  <div className={`${orientation.isCompactLandscape ? 'h-full p-2' : 'h-36 p-4 sm:h-full'} flex w-full flex-col items-center justify-center bg-gradient-to-b from-sky-300 to-lime-300 text-center`}>
+                    <Sparkles className={`${orientation.isCompactLandscape ? 'h-7 w-7' : 'h-10 w-10'} text-yellow-500`} />
+                    <span className="font-display mt-1 text-base font-bold text-[#3B2414]">
                       Súper Borrego
                     </span>
                   </div>
@@ -682,16 +717,36 @@ export default function App() {
               </div>
 
               {/* Title + CTA Stack */}
-              <div className={`flex flex-1 flex-col justify-center ${orientation.isCompactLandscape ? 'items-start text-left' : 'items-center text-center sm:items-start sm:text-left'}`}>
-                <h1 className={`font-display leading-none font-bold tracking-tight text-amber-400 text-outline-dark ${orientation.isCompactLandscape ? 'text-3xl' : 'text-4xl sm:text-5xl'}`}>
+              <div
+                className={`flex min-w-0 flex-1 flex-col justify-center ${
+                  orientation.isCompactLandscape
+                    ? 'items-start text-left'
+                    : 'items-center text-center sm:items-start sm:text-left'
+                }`}
+              >
+                <h1
+                  className={`font-display leading-none font-bold tracking-tight text-amber-400 text-outline-dark ${
+                    orientation.isCompactLandscape ? 'text-2xl' : 'text-4xl sm:text-5xl'
+                  }`}
+                >
                   {activeHeroMeta.name}
                 </h1>
-                <p className={`mt-1.5 max-w-sm leading-snug font-medium text-[#5C3A21] ${orientation.isCompactLandscape ? 'text-xs' : 'text-sm sm:mt-2 sm:text-base'}`}>
+                <p
+                  className={`max-w-sm leading-tight font-medium text-[#5C3A21] ${
+                    orientation.isCompactLandscape
+                      ? 'mt-1 line-clamp-1 text-[11px]'
+                      : 'mt-2 text-sm sm:text-base'
+                  }`}
+                >
                   {activeHeroMeta.tagline}
                 </p>
 
                 {/* Hero Switcher Tabs (Borrego / Capibara / Cheems) */}
-                <div className={`mt-2.5 flex w-full flex-wrap items-center gap-1.5 ${orientation.isCompactLandscape ? 'justify-start' : 'justify-center sm:justify-start'}`}>
+                <div
+                  className={`flex w-full flex-wrap items-center gap-1.5 ${
+                    orientation.isCompactLandscape ? 'mt-1.5 justify-start' : 'mt-3 justify-center sm:justify-start'
+                  }`}
+                >
                   {heroIds.map((id) => {
                     const unlocked = isHeroUnlocked(id);
                     const selected = hud.hero === id;
@@ -703,7 +758,9 @@ export default function App() {
                         disabled={!unlocked}
                         onClick={() => engineRef.current?.selectHero(id)}
                         title={unlocked ? meta.levelRange : meta.unlockHint}
-                        className={`flex items-center gap-1 rounded-xl border-2 border-[#3B2414] px-2.5 py-1 text-xs font-bold transition-transform whitespace-nowrap ${
+                        className={`flex items-center gap-1 rounded-xl border-2 border-[#3B2414] font-bold transition-transform whitespace-nowrap ${
+                          orientation.isCompactLandscape ? 'px-2 py-0.5 text-[11px]' : 'px-2.5 py-1 text-xs'
+                        } ${
                           selected
                             ? 'bg-amber-300 text-[#3B2414] shadow-[0_2px_0_#3b2414]'
                             : unlocked
@@ -718,43 +775,58 @@ export default function App() {
                   })}
                 </div>
 
-                <div className={`mt-2.5 flex w-full flex-wrap items-center gap-2 sm:mt-3.5 sm:gap-2.5 ${orientation.isCompactLandscape ? 'justify-start' : 'justify-center sm:justify-start'}`}>
+                {/* Primary CTAs */}
+                <div
+                  className={`flex w-full flex-wrap items-center gap-2 ${
+                    orientation.isCompactLandscape ? 'mt-2 justify-start' : 'mt-3.5 justify-center sm:justify-start sm:gap-2.5'
+                  }`}
+                >
                   <button
                     type="button"
                     onClick={() => startWithMobileLandscape(hud.levelId, 'STORY')}
-                    className={`flex flex-1 items-center justify-center gap-2 rounded-2xl border-[3px] border-[#3B2414] bg-gradient-to-b from-lime-400 to-green-600 font-display font-bold text-white game-btn-shadow whitespace-nowrap sm:flex-none ${
-                      orientation.isCompactLandscape ? 'px-5 py-2 text-lg' : 'px-6 py-3 text-xl'
+                    className={`flex items-center justify-center gap-1.5 rounded-2xl border-[3px] border-[#3B2414] bg-gradient-to-b from-lime-400 to-green-600 font-display font-bold text-white game-btn-shadow whitespace-nowrap ${
+                      orientation.isCompactLandscape ? 'px-5 py-1.5 text-base' : 'flex-1 px-6 py-3 text-xl sm:flex-none'
                     }`}
                   >
-                    <Play className="h-5 w-5 fill-white" />
+                    <Play className={`${orientation.isCompactLandscape ? 'h-4 w-4' : 'h-5 w-5'} fill-white`} />
                     Jugar
                   </button>
                   <button
                     type="button"
                     onClick={() => startWithMobileLandscape(activeHeroMeta.firstLevelId, 'ENDLESS')}
                     className={`flex items-center justify-center gap-1.5 rounded-2xl border-[3px] border-[#3B2414] bg-gradient-to-b from-amber-300 to-orange-500 font-display font-bold text-white game-btn-shadow whitespace-nowrap ${
-                      orientation.isCompactLandscape ? 'px-3.5 py-2 text-sm' : 'px-4 py-3 text-base'
+                      orientation.isCompactLandscape ? 'px-3.5 py-1.5 text-sm' : 'px-4 py-3 text-base'
                     }`}
                   >
-                    <InfinityIcon className="h-5 w-5" />
+                    <InfinityIcon className={orientation.isCompactLandscape ? 'h-4 w-4' : 'h-5 w-5'} />
                     Infinito
                   </button>
                 </div>
-                <div className={`mt-2.5 flex w-full items-center gap-2 sm:mt-3 sm:gap-2.5 ${orientation.isCompactLandscape ? 'justify-start' : 'justify-center sm:justify-start'}`}>
+
+                {/* Secondary CTAs */}
+                <div
+                  className={`flex w-full items-center gap-2 ${
+                    orientation.isCompactLandscape ? 'mt-1.5 justify-start' : 'mt-3 justify-center sm:justify-start sm:gap-2.5'
+                  }`}
+                >
                   <button
                     type="button"
                     onClick={() => engineRef.current?.setScreen('LEVEL_SELECT')}
-                    className="flex items-center gap-1.5 rounded-xl border-2 border-[#3B2414] bg-white px-3.5 py-1.5 text-xs font-bold text-[#3B2414] shadow-[0_3px_0_#3b2414] active:translate-y-0.5 whitespace-nowrap sm:px-4 sm:py-2 sm:text-sm"
+                    className={`flex items-center gap-1.5 rounded-xl border-2 border-[#3B2414] bg-white font-bold text-[#3B2414] shadow-[0_3px_0_#3b2414] active:translate-y-0.5 whitespace-nowrap ${
+                      orientation.isCompactLandscape ? 'px-3 py-1 text-[11px]' : 'px-4 py-2 text-sm'
+                    }`}
                   >
-                    <Map className="h-4 w-4 text-sky-600" />
+                    <Map className={`${orientation.isCompactLandscape ? 'h-3.5 w-3.5' : 'h-4 w-4'} text-sky-600`} />
                     30 Niveles
                   </button>
                   <button
                     type="button"
                     onClick={() => engineRef.current?.setScreen('PHASES_GUIDE')}
-                    className="flex items-center gap-1.5 rounded-xl border-2 border-[#3B2414] bg-white px-3.5 py-1.5 text-xs font-bold text-[#3B2414] shadow-[0_3px_0_#3b2414] active:translate-y-0.5 whitespace-nowrap sm:px-4 sm:py-2 sm:text-sm"
+                    className={`flex items-center gap-1.5 rounded-xl border-2 border-[#3B2414] bg-white font-bold text-[#3B2414] shadow-[0_3px_0_#3b2414] active:translate-y-0.5 whitespace-nowrap ${
+                      orientation.isCompactLandscape ? 'px-3 py-1 text-[11px]' : 'px-4 py-2 text-sm'
+                    }`}
                   >
-                    <Syringe className="h-4 w-4 text-emerald-600" />
+                    <Syringe className={`${orientation.isCompactLandscape ? 'h-3.5 w-3.5' : 'h-4 w-4'} text-emerald-600`} />
                     5 Fases
                   </button>
                 </div>
@@ -778,21 +850,35 @@ export default function App() {
 
       {/* LEVEL SELECTOR (All 30 Levels across 3 Heroes!) */}
       {hud.screen === 'LEVEL_SELECT' && (
-        <div className="fixed inset-0 z-30 flex items-center justify-center bg-[#2A1F16]/45 p-3 backdrop-blur-[2px] sm:p-6">
-          <div className="flex max-h-[92dvh] w-full max-w-4xl flex-col rounded-3xl border-4 border-[#3B2414] bg-[#FFF8E7] p-4 shadow-[0_10px_0_#3b2414] sm:p-6">
-            <div className="flex flex-col gap-3 pb-3 border-b-2 border-[#3B2414]/15 sm:flex-row sm:items-center sm:justify-between">
+        <div
+          className={`fixed inset-0 z-30 flex items-center justify-center bg-[#2A1F16]/45 backdrop-blur-[2px] ${
+            orientation.isCompactLandscape
+              ? 'px-3 pt-2 pb-[max(4rem,calc(env(safe-area-inset-bottom)+3.5rem))]'
+              : 'p-3 pb-[max(4.25rem,calc(env(safe-area-inset-bottom)+3.75rem))] sm:p-6 sm:pb-16'
+          }`}
+        >
+          <div
+            className={`flex max-h-full w-full max-w-4xl flex-col rounded-3xl border-4 border-[#3B2414] bg-[#FFF8E7] shadow-[0_10px_0_#3b2414] ${
+              orientation.isCompactLandscape ? 'p-3' : 'p-4 sm:p-6'
+            }`}
+          >
+            <div className={`flex items-center justify-between gap-2 border-b-2 border-[#3B2414]/15 ${orientation.isCompactLandscape ? 'pb-2' : 'flex-col gap-3 pb-3 sm:flex-row'}`}>
               <div>
-                <h2 className="font-display text-2xl font-bold text-[#3B2414] sm:text-3xl">
+                <h2 className={`font-display font-bold text-[#3B2414] leading-tight ${orientation.isCompactLandscape ? 'text-xl' : 'text-2xl sm:text-3xl'}`}>
                   {activeHeroMeta.name} · {activeHeroMeta.levelRange}
                 </h2>
-                <p className="text-xs font-medium text-[#7A5230] sm:text-sm">
-                  Enemigos: {activeHeroMeta.enemySummary}
-                </p>
+                {!orientation.isCompactLandscape && (
+                  <p className="text-xs font-medium text-[#7A5230] sm:text-sm">
+                    Enemigos: {activeHeroMeta.enemySummary}
+                  </p>
+                )}
               </div>
               <button
                 type="button"
                 onClick={() => engineRef.current?.setScreen('TITLE_MENU')}
-                className="flex self-end items-center gap-1.5 rounded-xl border-2 border-[#3B2414] bg-white px-3.5 py-2 text-sm font-bold text-[#3B2414] shadow-[0_3px_0_#3b2414] whitespace-nowrap sm:self-auto"
+                className={`flex items-center gap-1.5 rounded-xl border-2 border-[#3B2414] bg-white font-bold text-[#3B2414] shadow-[0_3px_0_#3b2414] whitespace-nowrap ${
+                  orientation.isCompactLandscape ? 'px-3 py-1 text-xs' : 'self-end px-3.5 py-2 text-sm sm:self-auto'
+                }`}
               >
                 <Home className="h-4 w-4" />
                 Menú
@@ -883,21 +969,35 @@ export default function App() {
 
       {/* 5 EVOLUTION PHASES GUIDE */}
       {hud.screen === 'PHASES_GUIDE' && (
-        <div className="fixed inset-0 z-30 flex items-center justify-center bg-[#2A1F16]/45 p-3 backdrop-blur-[2px] sm:p-6">
-          <div className="flex max-h-[92dvh] w-full max-w-3xl flex-col rounded-3xl border-4 border-[#3B2414] bg-[#FFF8E7] p-4 shadow-[0_10px_0_#3b2414] sm:p-6">
-            <div className="flex items-center justify-between gap-4 pb-3 border-b-2 border-[#3B2414]/15">
+        <div
+          className={`fixed inset-0 z-30 flex items-center justify-center bg-[#2A1F16]/45 backdrop-blur-[2px] ${
+            orientation.isCompactLandscape
+              ? 'px-3 pt-2 pb-[max(4rem,calc(env(safe-area-inset-bottom)+3.5rem))]'
+              : 'p-3 pb-[max(4.25rem,calc(env(safe-area-inset-bottom)+3.75rem))] sm:p-6 sm:pb-16'
+          }`}
+        >
+          <div
+            className={`flex max-h-full w-full max-w-3xl flex-col rounded-3xl border-4 border-[#3B2414] bg-[#FFF8E7] shadow-[0_10px_0_#3b2414] ${
+              orientation.isCompactLandscape ? 'p-3' : 'p-4 sm:p-6'
+            }`}
+          >
+            <div className={`flex items-center justify-between gap-3 border-b-2 border-[#3B2414]/15 ${orientation.isCompactLandscape ? 'pb-2' : 'pb-3'}`}>
               <div>
-                <h2 className="font-display text-2xl font-bold text-[#3B2414] sm:text-3xl">
+                <h2 className={`font-display font-bold text-[#3B2414] leading-tight ${orientation.isCompactLandscape ? 'text-xl' : 'text-2xl sm:text-3xl'}`}>
                   Las 5 Fases de Evolución
                 </h2>
-                <p className="text-xs font-medium text-[#7A5230] sm:text-sm">
-                  Recoge jeringas durante el recorrido para crecer hasta Carnero Titán.
-                </p>
+                {!orientation.isCompactLandscape && (
+                  <p className="text-xs font-medium text-[#7A5230] sm:text-sm">
+                    Recoge jeringas durante el recorrido para crecer hasta Carnero Titán.
+                  </p>
+                )}
               </div>
               <button
                 type="button"
                 onClick={() => engineRef.current?.setScreen('TITLE_MENU')}
-                className="flex items-center gap-1.5 rounded-xl border-2 border-[#3B2414] bg-white px-3.5 py-2 text-sm font-bold text-[#3B2414] shadow-[0_3px_0_#3b2414] whitespace-nowrap"
+                className={`flex items-center gap-1.5 rounded-xl border-2 border-[#3B2414] bg-white font-bold text-[#3B2414] shadow-[0_3px_0_#3b2414] whitespace-nowrap ${
+                  orientation.isCompactLandscape ? 'px-3 py-1 text-xs' : 'px-3.5 py-2 text-sm'
+                }`}
               >
                 <Home className="h-4 w-4" />
                 Menú
@@ -962,34 +1062,54 @@ export default function App() {
 
       {/* PAUSED */}
       {hud.screen === 'PAUSED' && (
-        <div className="fixed inset-0 z-30 flex items-center justify-center bg-[#2A1F16]/50 p-4 backdrop-blur-[2px]">
-          <div className="flex w-full max-w-sm flex-col items-center rounded-3xl border-4 border-[#3B2414] bg-[#FFF8E7] p-6 text-center shadow-[0_10px_0_#3b2414]">
-            <h2 className="font-display text-3xl font-bold text-[#3B2414]">Pausa</h2>
-            <p className="mt-1 text-sm font-semibold text-[#7A5230]">
+        <div
+          className={`fixed inset-0 z-30 flex items-center justify-center bg-[#2A1F16]/50 backdrop-blur-[2px] ${
+            orientation.isCompactLandscape
+              ? 'px-3 pt-2 pb-[max(4rem,calc(env(safe-area-inset-bottom)+3.5rem))]'
+              : 'p-4 pb-[max(4.25rem,calc(env(safe-area-inset-bottom)+3.75rem))] sm:pb-16'
+          }`}
+        >
+          <div
+            className={`flex max-h-full w-full flex-col items-center overflow-y-auto rounded-3xl border-4 border-[#3B2414] bg-[#FFF8E7] text-center shadow-[0_10px_0_#3b2414] ${
+              orientation.isCompactLandscape ? 'max-w-md px-4 py-3' : 'max-w-sm p-6'
+            }`}
+          >
+            <h2 className={`font-display font-bold text-[#3B2414] ${orientation.isCompactLandscape ? 'text-2xl' : 'text-3xl'}`}>
+              Pausa
+            </h2>
+            <p className={`mt-0.5 font-semibold text-[#7A5230] ${orientation.isCompactLandscape ? 'text-xs' : 'text-sm'}`}>
               {hud.levelName} · Fase {hud.phase} ({hud.phaseName})
             </p>
-            <div className="mt-5 flex w-full flex-col gap-2.5">
-              <button
-                type="button"
-                onClick={() => engineRef.current?.togglePause()}
-                className="flex w-full items-center justify-center gap-2 rounded-2xl border-[3px] border-[#3B2414] bg-gradient-to-b from-lime-400 to-green-600 py-3 font-display text-xl font-bold text-white game-btn-shadow"
-              >
-                <Play className="h-5 w-5 fill-white" />
-                Continuar
-              </button>
-              <button
-                type="button"
-                onClick={() => engineRef.current?.startRun(hud.levelId, hud.mode)}
-                className="flex w-full items-center justify-center gap-2 rounded-2xl border-2 border-[#3B2414] bg-amber-200 py-2.5 font-display text-base font-bold text-[#3B2414] shadow-[0_3px_0_#3b2414]"
-              >
-                <RotateCcw className="h-4 w-4" />
-                Reiniciar nivel
-              </button>
-              <div className="flex gap-2.5">
+            <div className={`flex w-full flex-col ${orientation.isCompactLandscape ? 'mt-3 gap-2' : 'mt-5 gap-2.5'}`}>
+              <div className={`flex w-full ${orientation.isCompactLandscape ? 'gap-2' : 'flex-col gap-2.5'}`}>
+                <button
+                  type="button"
+                  onClick={() => engineRef.current?.togglePause()}
+                  className={`flex flex-1 items-center justify-center gap-2 rounded-2xl border-[3px] border-[#3B2414] bg-gradient-to-b from-lime-400 to-green-600 font-display font-bold text-white game-btn-shadow ${
+                    orientation.isCompactLandscape ? 'py-2 text-base' : 'w-full py-3 text-xl'
+                  }`}
+                >
+                  <Play className="h-5 w-5 fill-white" />
+                  Continuar
+                </button>
+                <button
+                  type="button"
+                  onClick={() => engineRef.current?.startRun(hud.levelId, hud.mode)}
+                  className={`flex flex-1 items-center justify-center gap-2 rounded-2xl border-2 border-[#3B2414] bg-amber-200 font-display font-bold text-[#3B2414] shadow-[0_3px_0_#3b2414] ${
+                    orientation.isCompactLandscape ? 'py-2 text-sm' : 'w-full py-2.5 text-base'
+                  }`}
+                >
+                  <RotateCcw className="h-4 w-4" />
+                  Reiniciar
+                </button>
+              </div>
+              <div className="flex gap-2">
                 <button
                   type="button"
                   onClick={() => engineRef.current?.setScreen('LEVEL_SELECT')}
-                  className="flex flex-1 items-center justify-center gap-1.5 rounded-xl border-2 border-[#3B2414] bg-white py-2.5 text-sm font-bold text-[#3B2414] shadow-[0_3px_0_#3b2414]"
+                  className={`flex flex-1 items-center justify-center gap-1.5 rounded-xl border-2 border-[#3B2414] bg-white font-bold text-[#3B2414] shadow-[0_3px_0_#3b2414] ${
+                    orientation.isCompactLandscape ? 'py-1.5 text-xs' : 'py-2.5 text-sm'
+                  }`}
                 >
                   <Map className="h-4 w-4" />
                   Niveles
@@ -997,7 +1117,9 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() => engineRef.current?.setScreen('TITLE_MENU')}
-                  className="flex flex-1 items-center justify-center gap-1.5 rounded-xl border-2 border-[#3B2414] bg-white py-2.5 text-sm font-bold text-[#3B2414] shadow-[0_3px_0_#3b2414]"
+                  className={`flex flex-1 items-center justify-center gap-1.5 rounded-xl border-2 border-[#3B2414] bg-white font-bold text-[#3B2414] shadow-[0_3px_0_#3b2414] ${
+                    orientation.isCompactLandscape ? 'py-1.5 text-xs' : 'py-2.5 text-sm'
+                  }`}
                 >
                   <Home className="h-4 w-4" />
                   Menú
@@ -1010,115 +1132,155 @@ export default function App() {
 
       {/* LEVEL COMPLETE / GAME OVER */}
       {(hud.screen === 'LEVEL_COMPLETE' || hud.screen === 'GAME_OVER') && (
-        <div className="fixed inset-0 z-30 flex items-center justify-center bg-[#2A1F16]/55 p-4 backdrop-blur-[2px]">
-          <div className="flex w-full max-w-md flex-col items-center rounded-3xl border-4 border-[#3B2414] bg-[#FFF8E7] p-6 text-center shadow-[0_10px_0_#3b2414]">
-            <h2
-              className={`font-display text-3xl font-bold text-outline-dark sm:text-4xl ${
-                hud.screen === 'LEVEL_COMPLETE' ? 'text-yellow-300' : 'text-red-400'
-              }`}
-            >
-              {hud.screen === 'LEVEL_COMPLETE' ? '¡Nivel Completado!' : '¡Fin de la Ronda!'}
-            </h2>
-            <p className="mt-1 text-sm font-bold text-[#7A5230]">
-              {hud.levelName}
-              {hud.isNewBest && ' · ¡Nuevo récord!'}
-            </p>
+        <div
+          className={`fixed inset-0 z-30 flex items-center justify-center bg-[#2A1F16]/55 backdrop-blur-[2px] ${
+            orientation.isCompactLandscape
+              ? 'px-3 pt-2 pb-[max(4rem,calc(env(safe-area-inset-bottom)+3.5rem))]'
+              : 'p-4 pb-[max(4.25rem,calc(env(safe-area-inset-bottom)+3.75rem))] sm:pb-16'
+          }`}
+        >
+          <div
+            className={`flex max-h-full w-full flex-col items-center overflow-y-auto rounded-3xl border-4 border-[#3B2414] bg-[#FFF8E7] text-center shadow-[0_10px_0_#3b2414] ${
+              orientation.isCompactLandscape ? 'max-w-xl px-4 py-3' : 'max-w-md p-6'
+            }`}
+          >
+            <div className={`flex w-full items-center ${orientation.isCompactLandscape ? 'justify-between gap-2' : 'flex-col'}`}>
+              <div className={orientation.isCompactLandscape ? 'text-left' : 'text-center'}>
+                <h2
+                  className={`font-display leading-tight font-bold text-outline-dark ${
+                    orientation.isCompactLandscape ? 'text-2xl' : 'text-3xl sm:text-4xl'
+                  } ${hud.screen === 'LEVEL_COMPLETE' ? 'text-yellow-300' : 'text-red-400'}`}
+                >
+                  {hud.screen === 'LEVEL_COMPLETE' ? '¡Nivel Completado!' : '¡Fin de la Ronda!'}
+                </h2>
+                <p className={`font-bold text-[#7A5230] ${orientation.isCompactLandscape ? 'text-xs' : 'mt-1 text-sm'}`}>
+                  {hud.levelName}
+                  {hud.isNewBest && ' · ¡Nuevo récord!'}
+                </p>
+              </div>
 
-            {/* Stars Earned */}
-            <div className="mt-3 flex items-center gap-2">
-              {[1, 2, 3].map((s) => (
-                <Star
-                  key={s}
-                  className={`h-10 w-10 ${
-                    s <= hud.starsEarned
-                      ? 'fill-yellow-300 text-[#3B2414] drop-shadow-[0_3px_0_#3b2414]'
-                      : 'fill-stone-300 text-[#3B2414]/40'
-                  }`}
-                  strokeWidth={2.4}
-                />
-              ))}
+              {/* Stars Earned */}
+              <div className={`flex items-center gap-1.5 ${orientation.isCompactLandscape ? '' : 'mt-3 gap-2'}`}>
+                {[1, 2, 3].map((s) => (
+                  <Star
+                    key={s}
+                    className={`${orientation.isCompactLandscape ? 'h-7 w-7' : 'h-10 w-10'} ${
+                      s <= hud.starsEarned
+                        ? 'fill-yellow-300 text-[#3B2414] drop-shadow-[0_3px_0_#3b2414]'
+                        : 'fill-stone-300 text-[#3B2414]/40'
+                    }`}
+                    strokeWidth={2.4}
+                  />
+                ))}
+              </div>
             </div>
 
             {/* Stats Summary */}
-            <div className="mt-4 grid w-full grid-cols-2 gap-2.5 rounded-2xl border-2 border-[#3B2414]/20 bg-white p-3.5 text-left tabular-nums">
+            <div
+              className={`grid w-full rounded-2xl border-2 border-[#3B2414]/20 bg-white text-left tabular-nums ${
+                orientation.isCompactLandscape ? 'mt-2 grid-cols-3 gap-2 p-2.5' : 'mt-4 grid-cols-2 gap-2.5 p-3.5'
+              }`}
+            >
               <div>
-                <div className="text-xs font-semibold text-[#7A5230]">Puntaje</div>
-                <div className="font-display text-2xl font-bold text-[#3B2414]">
+                <div className="text-[11px] font-semibold text-[#7A5230]">Puntaje</div>
+                <div className={`font-display font-bold text-[#3B2414] ${orientation.isCompactLandscape ? 'text-lg leading-tight' : 'text-2xl'}`}>
                   {formatScore(hud.score)}
                 </div>
               </div>
               <div>
-                <div className="text-xs font-semibold text-[#7A5230]">Mejor</div>
-                <div className="font-display text-2xl font-bold text-amber-600">
+                <div className="text-[11px] font-semibold text-[#7A5230]">Mejor</div>
+                <div className={`font-display font-bold text-amber-600 ${orientation.isCompactLandscape ? 'text-lg leading-tight' : 'text-2xl'}`}>
                   {formatScore(hud.bestScore)}
                 </div>
               </div>
-              <div className="text-xs font-bold text-[#5C3A21]">
-                Fase alcanzada: {hud.phase}/5 ({hud.phaseName})
+              <div className={`${orientation.isCompactLandscape ? 'text-[11px] leading-snug' : 'text-xs'} font-bold text-[#5C3A21]`}>
+                Fase {hud.phase}/5 · {hud.phaseName}
+                {orientation.isCompactLandscape && (
+                  <>
+                    <br />
+                    Monedas: +{hud.coinsRun} · Parrys: {hud.parriesCount}
+                  </>
+                )}
               </div>
-              <div className="text-xs font-bold text-[#5C3A21]">
-                Monedas: +{hud.coinsRun}
-              </div>
-              <div className="text-xs font-bold text-[#5C3A21]">
-                Cajas/costales rotos: {hud.smashedCount}
-              </div>
-              <div className="text-xs font-bold text-[#5C3A21]">
-                Parrys perfectos: {hud.parriesCount}
-              </div>
+              {!orientation.isCompactLandscape && (
+                <>
+                  <div className="text-xs font-bold text-[#5C3A21]">
+                    Monedas: +{hud.coinsRun}
+                  </div>
+                  <div className="text-xs font-bold text-[#5C3A21]">
+                    Cajas/costales rotos: {hud.smashedCount}
+                  </div>
+                  <div className="text-xs font-bold text-[#5C3A21]">
+                    Parrys perfectos: {hud.parriesCount}
+                  </div>
+                </>
+              )}
             </div>
 
             {/* Newly Unlocked Hero Celebration Card */}
             {hud.screen === 'LEVEL_COMPLETE' && hud.newlyUnlockedHero && (
-              <div className="mt-3 w-full rounded-2xl border-[3px] border-[#3B2414] bg-gradient-to-r from-amber-200 via-yellow-100 to-emerald-200 p-3 text-center">
-                <div className="font-display text-base font-bold text-[#3B2414]">
+              <div className={`w-full rounded-2xl border-[3px] border-[#3B2414] bg-gradient-to-r from-amber-200 via-yellow-100 to-emerald-200 text-center ${orientation.isCompactLandscape ? 'mt-2 p-2' : 'mt-3 p-3'}`}>
+                <div className="font-display text-sm font-bold text-[#3B2414] sm:text-base">
                   ¡Desbloqueaste a {HERO_META[hud.newlyUnlockedHero].name}!
                 </div>
-                <div className="text-xs font-semibold text-[#5C3A21]">
-                  {HERO_META[hud.newlyUnlockedHero].levelRange} con nuevos enemigos y jefes.
-                </div>
+                {!orientation.isCompactLandscape && (
+                  <div className="text-xs font-semibold text-[#5C3A21]">
+                    {HERO_META[hud.newlyUnlockedHero].levelRange} con nuevos enemigos y jefes.
+                  </div>
+                )}
               </div>
             )}
 
-            <div className="mt-5 flex w-full flex-col gap-2.5">
+            <div className={`flex w-full flex-col ${orientation.isCompactLandscape ? 'mt-2.5 gap-2' : 'mt-5 gap-2.5'}`}>
               {hud.screen === 'LEVEL_COMPLETE' && hud.newlyUnlockedHero && (
                 <button
                   type="button"
                   onClick={() =>
                     engineRef.current?.startRun(HERO_META[hud.newlyUnlockedHero!].firstLevelId, 'STORY')
                   }
-                  className="flex w-full items-center justify-center gap-2 rounded-2xl border-[3px] border-[#3B2414] bg-gradient-to-b from-emerald-400 to-teal-600 py-3 font-display text-lg font-bold text-white game-btn-shadow"
+                  className={`flex w-full items-center justify-center gap-2 rounded-2xl border-[3px] border-[#3B2414] bg-gradient-to-b from-emerald-400 to-teal-600 font-display font-bold text-white game-btn-shadow ${
+                    orientation.isCompactLandscape ? 'py-1.5 text-sm' : 'py-3 text-lg'
+                  }`}
                 >
-                  <Sparkles className="h-5 w-5" />
+                  <Sparkles className="h-4 w-4 sm:h-5 sm:w-5" />
                   Jugar con {HERO_META[hud.newlyUnlockedHero].shortName}
                 </button>
               )}
-              {hud.screen === 'LEVEL_COMPLETE' && (
+              <div className={`flex w-full ${orientation.isCompactLandscape ? 'gap-2' : 'flex-col gap-2.5'}`}>
+                {hud.screen === 'LEVEL_COMPLETE' && (
+                  <button
+                    type="button"
+                    onClick={() => engineRef.current?.nextLevel()}
+                    className={`flex flex-1 items-center justify-center gap-2 rounded-2xl border-[3px] border-[#3B2414] bg-gradient-to-b from-lime-400 to-green-600 font-display font-bold text-white game-btn-shadow ${
+                      orientation.isCompactLandscape ? 'py-2 text-base' : 'w-full py-3 text-xl'
+                    }`}
+                  >
+                    <Play className="h-4 w-4 fill-white sm:h-5 sm:w-5" />
+                    Siguiente
+                  </button>
+                )}
                 <button
                   type="button"
-                  onClick={() => engineRef.current?.nextLevel()}
-                  className="flex w-full items-center justify-center gap-2 rounded-2xl border-[3px] border-[#3B2414] bg-gradient-to-b from-lime-400 to-green-600 py-3 font-display text-xl font-bold text-white game-btn-shadow"
+                  onClick={() => engineRef.current?.startRun(hud.levelId, hud.mode)}
+                  className={`flex flex-1 items-center justify-center gap-2 rounded-2xl border-[3px] border-[#3B2414] font-display font-bold game-btn-shadow ${
+                    orientation.isCompactLandscape ? 'py-2 text-sm' : 'w-full py-3 text-lg'
+                  } ${
+                    hud.screen === 'GAME_OVER'
+                      ? 'bg-gradient-to-b from-lime-400 to-green-600 text-white'
+                      : 'bg-amber-200 text-[#3B2414]'
+                  }`}
                 >
-                  <Play className="h-5 w-5 fill-white" />
-                  Siguiente Nivel
+                  <RotateCcw className="h-4 w-4 sm:h-5 sm:w-5" />
+                  Jugar de nuevo
                 </button>
-              )}
-              <button
-                type="button"
-                onClick={() => engineRef.current?.startRun(hud.levelId, hud.mode)}
-                className={`flex w-full items-center justify-center gap-2 rounded-2xl border-[3px] border-[#3B2414] py-3 font-display text-lg font-bold game-btn-shadow ${
-                  hud.screen === 'GAME_OVER'
-                    ? 'bg-gradient-to-b from-lime-400 to-green-600 text-white'
-                    : 'bg-amber-200 text-[#3B2414]'
-                }`}
-              >
-                <RotateCcw className="h-5 w-5" />
-                Jugar de nuevo
-              </button>
-              <div className="flex gap-2.5">
+              </div>
+              <div className="flex gap-2">
                 <button
                   type="button"
                   onClick={() => engineRef.current?.setScreen('LEVEL_SELECT')}
-                  className="flex flex-1 items-center justify-center gap-1.5 rounded-xl border-2 border-[#3B2414] bg-white py-2.5 text-sm font-bold text-[#3B2414] shadow-[0_3px_0_#3b2414]"
+                  className={`flex flex-1 items-center justify-center gap-1.5 rounded-xl border-2 border-[#3B2414] bg-white font-bold text-[#3B2414] shadow-[0_3px_0_#3b2414] ${
+                    orientation.isCompactLandscape ? 'py-1.5 text-xs' : 'py-2.5 text-sm'
+                  }`}
                 >
                   <Map className="h-4 w-4" />
                   Niveles
@@ -1126,7 +1288,9 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() => engineRef.current?.setScreen('TITLE_MENU')}
-                  className="flex flex-1 items-center justify-center gap-1.5 rounded-xl border-2 border-[#3B2414] bg-white py-2.5 text-sm font-bold text-[#3B2414] shadow-[0_3px_0_#3b2414]"
+                  className={`flex flex-1 items-center justify-center gap-1.5 rounded-xl border-2 border-[#3B2414] bg-white font-bold text-[#3B2414] shadow-[0_3px_0_#3b2414] ${
+                    orientation.isCompactLandscape ? 'py-1.5 text-xs' : 'py-2.5 text-sm'
+                  }`}
                 >
                   <Home className="h-4 w-4" />
                   Menú
