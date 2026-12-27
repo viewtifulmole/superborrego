@@ -129,6 +129,12 @@ export const defaultSaveData = (): SaveData => ({
   selectedHero: 'borrego',
   lastLevelId: 'meadow',
   selectedDifficulty: 'NORMAL',
+  ownedSkins: [],
+  selectedSkins: {
+    borrego: 'classic',
+    capibara: 'classic',
+    cheems: 'classic',
+  },
   unlockedCapibara: false,
   unlockedCheems: false,
 });
@@ -156,6 +162,11 @@ export function loadSaveData(): SaveData {
       hardLevelBest: { ...base.hardLevelBest, ...(parsed.hardLevelBest ?? {}) },
       hardLevelStars: { ...base.hardLevelStars, ...(parsed.hardLevelStars ?? {}) },
       hardCompletedLevels,
+      ownedSkins: Array.isArray(parsed.ownedSkins) ? [...new Set(parsed.ownedSkins)] : [],
+      selectedSkins: {
+        ...base.selectedSkins,
+        ...(parsed.selectedSkins ?? {}),
+      },
       unlockedCapibara: false,
       unlockedCheems: false,
       hardModeUnlocked: false,

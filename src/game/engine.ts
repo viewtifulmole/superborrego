@@ -2,6 +2,7 @@ import { sound } from './audio';
 import { getBossConfig, getHeroPhaseConfig, getLevelConfig, getPhaseConfig, HERO_META, HYDRA_SHEEP_BOSS, LEVELS } from './data';
 import { getLevelEnemySpec } from './levelEnemies';
 import { renderGameWorld } from './renderer';
+import { DEFAULT_SKIN_ID, getSkinById } from './skins';
 import {
   areAllHardLevelsCompleted,
   areAllNormalLevelsCompleted,
@@ -151,10 +152,18 @@ export class SuperBorregoEngine {
     this.startLoop();
   }
 
+  private getSelectedSkinId(hero: HeroId = this.hero): string {
+    const id = this.save.selectedSkins?.[hero] ?? DEFAULT_SKIN_ID;
+    if (id === DEFAULT_SKIN_ID) return DEFAULT_SKIN_ID;
+    const valid = getSkinById(id);
+    return valid && valid.hero === hero && this.save.ownedSkins.includes(id) ? id : DEFAULT_SKIN_ID;
+  }
+
   private createPlayer(): PlayerState {
     const phaseCfg = getPhaseConfig(1);
     return {
       hero: this.hero,
+      skinId: this.getSelectedSkinId(this.hero),
       x: Math.max(125, Math.min(230, this.viewW * 0.22)),
       y: GROUND_Y - 34,
       vy: 0,
@@ -262,6 +271,8 @@ export class SuperBorregoEngine {
       hardLevelBest: { ...this.save.hardLevelBest },
       hardLevelStars: { ...this.save.hardLevelStars },
       hardCompletedLevels: { ...this.save.hardCompletedLevels },
+      ownedSkins: [...this.save.ownedSkins],
+      selectedSkins: { ...this.save.selectedSkins },
     };
   }
 
@@ -271,6 +282,8 @@ export class SuperBorregoEngine {
       const lastLvl = getLevelConfig(this.save.lastLevelId);
       this.level = lastLvl;
       this.hero = lastLvl.hero;
+      this.player.hero = lastLvl.hero;
+      this.player.skinId = this.getSelectedSkinId(lastLvl.hero);
     }
     if (screen !== 'PLAYING') {
       sound.stopMusic();
@@ -289,6 +302,7 @@ export class SuperBorregoEngine {
     }
     this.hero = this.level.hero;
     this.player.hero = this.hero;
+    this.player.skinId = this.getSelectedSkinId(this.hero);
     this.save.selectedHero = this.hero;
     this.save.lastLevelId = this.level.id;
     writeSaveData(this.save);
@@ -311,6 +325,7 @@ export class SuperBorregoEngine {
     if (!isHeroUnlocked(this.save, hero)) return;
     this.hero = hero;
     this.player.hero = hero;
+    this.player.skinId = this.getSelectedSkinId(hero);
     this.save.selectedHero = hero;
     const resumeId = getFurthestUnlockedLevelId(this.save, hero, this.difficulty);
     this.level = getLevelConfig(resumeId);
@@ -325,10 +340,49 @@ export class SuperBorregoEngine {
     this.level = lvl;
     this.hero = lvl.hero;
     this.player.hero = lvl.hero;
+    this.player.skinId = this.getSelectedSkinId(lvl.hero);
     this.save.selectedHero = lvl.hero;
     this.save.lastLevelId = lvl.id;
     writeSaveData(this.save);
     this.emitHud();
+  }
+
+  purchaseSkin(skinId: string): boolean {
+    const skin = getSkinById(skinId);
+    if (!skin) return false;
+    if (this.save.ownedSkins.includes(skinId)) {
+      return this.equipSkin(skin.hero, skinId);
+    }
+    if (this.save.totalCoins < skin.price) return false;
+    this.save.totalCoins -= skin.price;
+    this.save.ownedSkins.push(skinId);
+    this.save.selectedSkins[skin.hero] = skinId;
+    if (this.hero === skin.hero) {
+      this.player.skinId = skinId;
+    }
+    sound.unlock();
+    sound.playEvolution();
+    writeSaveData(this.save);
+    this.emitHud();
+    return true;
+  }
+
+  equipSkin(hero: HeroId, skinId: string): boolean {
+    if (skinId !== DEFAULT_SKIN_ID) {
+      const skin = getSkinById(skinId);
+      if (!skin || skin.hero !== hero || !this.save.ownedSkins.includes(skinId)) {
+        return false;
+      }
+    }
+    this.save.selectedSkins[hero] = skinId;
+    if (this.hero === hero) {
+      this.player.skinId = skinId;
+    }
+    sound.unlock();
+    sound.playCoin(3);
+    writeSaveData(this.save);
+    this.emitHud();
+    return true;
   }
 
   setMode(mode: GameMode) {
@@ -2387,6 +2441,7 @@ export class SuperBorregoEngine {
       trueEndingUnlocked: this.save.trueEndingUnlocked,
       pendingEnding: this.pendingEnding,
       hero: this.hero,
+      selectedSkinId: this.getSelectedSkinId(this.hero),
       unlockedCapibara: this.save.unlockedCapibara,
       unlockedCheems: this.save.unlockedCheems,
       newlyUnlockedHero: this.newlyUnlockedHero,

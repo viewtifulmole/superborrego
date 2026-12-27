@@ -2,6 +2,7 @@ export type GameScreen =
   | 'TITLE_MENU'
   | 'LEVEL_SELECT'
   | 'PHASES_GUIDE'
+  | 'SKINS_SHOP'
   | 'PLAYING'
   | 'PAUSED'
   | 'LEVEL_COMPLETE'
@@ -199,6 +200,7 @@ export interface LevelConfig {
 
 export interface PlayerState {
   hero: HeroId;
+  skinId?: string;
   x: number;
   y: number;
   vy: number;
@@ -317,6 +319,7 @@ export interface HudSnapshot {
   trueEndingUnlocked: boolean;
   pendingEnding: EndingKind;
   hero: HeroId;
+  selectedSkinId: string;
   unlockedCapibara: boolean;
   unlockedCheems: boolean;
   newlyUnlockedHero: HeroId | null;
@@ -392,6 +395,8 @@ export interface SaveData {
   selectedHero: HeroId;
   lastLevelId?: LevelId;
   selectedDifficulty?: GameDifficulty;
+  ownedSkins: string[];
+  selectedSkins: Record<HeroId, string>;
   unlockedCapibara: boolean;
   unlockedCheems: boolean;
 }

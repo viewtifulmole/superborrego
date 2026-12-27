@@ -8,6 +8,8 @@ import {
   drawExtraEnemy,
 } from './heroRenderer';
 import { drawEnemyAccessory } from './levelEnemies';
+import { drawSkinBack, drawSkinOverlay } from './skinRenderer';
+import { getSkinById } from './skins';
 import type {
   BossState,
   Collectible,
@@ -1435,9 +1437,10 @@ function drawObstacle(ctx: CanvasRenderingContext2D, obs: Obstacle, level: Level
   ctx.restore();
 }
 
-function drawPlayer(ctx: CanvasRenderingContext2D, p: PlayerState, time: number) {
+export function drawPlayer(ctx: CanvasRenderingContext2D, p: PlayerState, time: number) {
   const cfg = getPhaseConfig(p.phase);
   const s = cfg.scale;
+  const activeSkin = getSkinById(p.skinId);
 
   // Phase visual evolution palette: Cream -> Light Brown -> Chocolate -> Dark Espresso -> Obsidian Black Titan!
   const palettes = {
@@ -1492,6 +1495,7 @@ function drawPlayer(ctx: CanvasRenderingContext2D, p: PlayerState, time: number)
       ink: '#09080C',
     },
   } as const;
+  const basePal = palettes[p.phase];
   const pal =
     p.mutantTimer > 0
       ? {
@@ -1504,7 +1508,14 @@ function drawPlayer(ctx: CanvasRenderingContext2D, p: PlayerState, time: number)
           hoof: '#FACC15',
           ink: '#0C0507',
         }
-      : palettes[p.phase];
+      : activeSkin
+        ? {
+            ...basePal,
+            wool: activeSkin.woolTint ?? basePal.wool,
+            woolShade: activeSkin.shadeTint ?? basePal.woolShade,
+            face: activeSkin.faceTint ?? basePal.face,
+          }
+        : basePal;
 
   ctx.save();
   ctx.translate(p.x, p.y);
@@ -1685,6 +1696,11 @@ function drawPlayer(ctx: CanvasRenderingContext2D, p: PlayerState, time: number)
     ctx.arc(-34, -2, isMutant ? 12 : 10, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
+  }
+
+  // Custom Skin behind-body elements (Tanuki tail, capes, backpacks, auras, petals!)
+  if (!isMutant && p.skinId && p.skinId !== 'classic') {
+    drawSkinBack(ctx, p.hero, p.skinId, time);
   }
 
   // Draw Capibara or Cheems body when NOT mutated (Borrego & Mutant share legs/muscular body below)
@@ -2073,6 +2089,11 @@ function drawPlayer(ctx: CanvasRenderingContext2D, p: PlayerState, time: number)
   }
   } // end Borrego head
   } // end Borrego/Mutant branch
+
+  // Custom Skin front overlay (hats, masks, visors, scarves, pixel-art grid!)
+  if (!isMutant && p.skinId && p.skinId !== 'classic') {
+    drawSkinOverlay(ctx, p.hero, p.skinId, time);
+  }
 
   ctx.restore();
 

@@ -6,7 +6,7 @@ const INK = '#3B2414';
 const VIRTUAL_W = 960;
 const VIRTUAL_H = 540;
 const GROUND_Y = 448;
-const DURATION = 16.8;
+const DURATION = 19.6;
 
 interface IntroCutsceneProps {
   onComplete: () => void;
@@ -1048,7 +1048,7 @@ export const IntroCutscene: React.FC<IntroCutsceneProps> = ({ onComplete }) => {
       // 5. Demo 3: Ram dash smash through a wooden crate! (10.2 - 12.4s)
       else if (elapsed < 12.4) {
         drawVillainWolf(755, 232 + Math.sin(elapsed * 4.5) * 9, elapsed, { laughing: true, carryingMom: true });
-        drawSkyBadge('EMBESTIR', '¡Atraviesa obstáculos y derrota enemigos!', '#4ADE80', (elapsed - 10.2) / 0.35);
+        drawSkyBadge('EMBESTIR · ROMPE Y HACE PARRY', '¡La embestida rompe cajas y activa el PARRY!', '#4ADE80', (elapsed - 10.2) / 0.35);
 
         const crateBroken = elapsed >= 11.25;
         if (!crateBroken) {
@@ -1096,7 +1096,7 @@ export const IntroCutscene: React.FC<IntroCutsceneProps> = ({ onComplete }) => {
         }
       }
 
-      // 6. Demo 4: JUMP + PARRY returning the Wolf's power orb! (12.4 - 15.0s)
+      // 6. Demo 4: EMBESTIDA + PARRY returning the Wolf's power orb! (12.4 - 15.0s)
       else if (elapsed < 15.0) {
         const wolfHit = elapsed >= 14.65;
         const wolfX = wolfHit ? lerp(755, 1120, easeInOutQuad((elapsed - 14.65) / 0.9)) : 755;
@@ -1104,7 +1104,7 @@ export const IntroCutscene: React.FC<IntroCutsceneProps> = ({ onComplete }) => {
           ? lerp(232, 95, easeInOutQuad((elapsed - 14.65) / 0.9))
           : 232 + Math.sin(elapsed * 4.5) * 9;
         drawVillainWolf(wolfX, wolfY, elapsed, { hit: wolfHit, carryingMom: true });
-        drawSkyBadge('¡PARRY!', 'Brinca sobre el orbe rosa para devolver el poder', '#F472B6', (elapsed - 12.4) / 0.35);
+        drawSkyBadge('EMBESTIDA = ¡PARRY!', '¡La embestida devuelve el orbe rosa al enemigo!', '#F472B6', (elapsed - 12.4) / 0.35);
 
         let bx = 240;
         let by = GROUND_Y - 34;
@@ -1170,14 +1170,97 @@ export const IntroCutscene: React.FC<IntroCutsceneProps> = ({ onComplete }) => {
         }
       }
 
-      // 7. Heroic resolve (15.0 - 16.8s)
+      // 7. Demo 5: Syringes MUTATE the heroes through 5 evolution phases! (15.0 - 17.8s)
+      else if (elapsed < 17.8) {
+        drawSkyBadge('JERINGAS · MUTACIÓN', '¡Recoge jeringas para mutar y evolucionar (5 fases)!', '#A3E635', (elapsed - 15.0) / 0.35);
+        const grabbed = elapsed >= 16.25;
+        const syrX = 470;
+        const syrY = GROUND_Y - 125 + Math.sin(elapsed * 6) * 8;
+
+        // Glowing floating green syringe before grab
+        if (!grabbed) {
+          ctx.save();
+          ctx.translate(syrX, syrY);
+          ctx.rotate(-0.45);
+          ctx.fillStyle = 'rgba(132, 204, 22, 0.32)';
+          ctx.beginPath();
+          ctx.arc(0, 0, 44 + Math.sin(elapsed * 10) * 6, 0, Math.PI * 2);
+          ctx.fill();
+          // Needle
+          ctx.fillStyle = '#E2E8F0';
+          ctx.strokeStyle = INK;
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.moveTo(26, -3);
+          ctx.lineTo(54, 0);
+          ctx.lineTo(26, 3);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+          // Barrel
+          ctx.fillStyle = '#F0FDF4';
+          roundedRect(ctx, -26, -13, 52, 26, 6);
+          ctx.fill();
+          ctx.stroke();
+          ctx.fillStyle = '#22C55E';
+          roundedRect(ctx, -22, -9, 34, 18, 4);
+          ctx.fill();
+          // Plunger
+          ctx.fillStyle = '#FACC15';
+          roundedRect(ctx, -40, -14, 10, 28, 3);
+          ctx.fill();
+          ctx.stroke();
+          ctx.restore();
+        } else {
+          // Mutation burst ring!
+          const bt = clamp01((elapsed - 16.25) / 0.7);
+          ctx.save();
+          ctx.globalAlpha = 1 - bt;
+          ctx.strokeStyle = '#FACC15';
+          ctx.lineWidth = 10 * (1 - bt) + 2;
+          ctx.beginPath();
+          ctx.arc(470, GROUND_Y - 78, 30 + bt * 115, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        // Borrego dashes/hops into the syringe and mutates BIGGER with golden aura!
+        const tMove = clamp01((elapsed - 15.3) / 0.95);
+        const bx = grabbed ? lerp(470, 520, clamp01((elapsed - 16.25) / 0.8)) : lerp(245, 470, easeInOutQuad(tMove));
+        const by = grabbed
+          ? lerp(GROUND_Y - 108, GROUND_Y - 46, easeOutCubic(clamp01((elapsed - 16.25) / 0.7)))
+          : lerp(GROUND_Y - 34, GROUND_Y - 110, Math.sin(tMove * Math.PI * 0.65));
+        const mutScale = grabbed ? lerp(0.95, 1.38, easeOutCubic(clamp01((elapsed - 16.25) / 0.35))) : 0.92;
+        drawSheep(bx, by, {
+          scale: mutScale,
+          mood: 'determined',
+          legPhase: elapsed * 14,
+          glowColor: grabbed ? '#FACC15' : '#A3E635',
+        });
+
+        if (grabbed) {
+          ctx.save();
+          ctx.translate(490, GROUND_Y - 155);
+          ctx.rotate(-0.06);
+          ctx.font = 'bold 40px Fredoka, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.strokeStyle = INK;
+          ctx.lineWidth = 8;
+          ctx.strokeText('¡MUTACIÓN!', 0, 0);
+          ctx.fillStyle = '#A3E635';
+          ctx.fillText('¡MUTACIÓN!', 0, 0);
+          ctx.restore();
+        }
+      }
+
+      // 8. Heroic resolve (17.8 - 19.6s)
       else {
         ctx.save();
         ctx.globalAlpha = 0.72;
         drawVillainWolf(875, 130 + Math.sin(elapsed * 5) * 6, elapsed, { carryingMom: false });
         ctx.restore();
         drawSheep(265, GROUND_Y - 38, { scale: 1.05, mood: 'determined', legPhase: 0, glowColor: '#FDE047' });
-        drawSkyBadge('¡A RESCATAR A MAMÁ!', '30 niveles · 3 héroes · ¡Toca para empezar!', '#FDE047', (elapsed - 15.0) / 0.45);
+        drawSkyBadge('¡A RESCATAR A MAMÁ!', '30 niveles · 3 héroes · ¡Toca para empezar!', '#FDE047', (elapsed - 17.8) / 0.45);
       }
 
       // Particles

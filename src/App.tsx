@@ -17,6 +17,7 @@ import {
   Play,
   RotateCcw,
   Shield,
+  ShoppingBag,
   Skull,
   Smartphone,
   Sparkles,
@@ -30,6 +31,7 @@ import {
 import { EndingCutscene } from './components/EndingCutscene';
 import { IntroCutscene } from './components/IntroCutscene';
 import { PWAInstallBanner, PWAInstallButton } from './components/PWAInstallButton';
+import { SkinsShopModal } from './components/SkinsShopModal';
 import { BOSSES, getHeroPhases, getLevelsForHero, HERO_META } from './game/data';
 import { SuperBorregoEngine } from './game/engine';
 import { LEVEL_ENEMIES } from './game/levelEnemies';
@@ -47,6 +49,7 @@ const INITIAL_HUD: HudSnapshot = {
   trueEndingUnlocked: false,
   pendingEnding: 'none',
   hero: 'borrego',
+  selectedSkinId: 'classic',
   unlockedCapibara: false,
   unlockedCheems: false,
   newlyUnlockedHero: null,
@@ -170,6 +173,7 @@ export default function App() {
       engineRef.current &&
       (hud.screen === 'LEVEL_SELECT' ||
         hud.screen === 'TITLE_MENU' ||
+        hud.screen === 'SKINS_SHOP' ||
         hud.screen === 'LEVEL_COMPLETE' ||
         hud.screen === 'GAME_OVER')
     ) {
@@ -965,6 +969,16 @@ export default function App() {
                     <Syringe className={`${orientation.isCompactLandscape ? 'h-3.5 w-3.5' : 'h-4 w-4'} text-emerald-600`} />
                     5 Fases
                   </button>
+                  <button
+                    type="button"
+                    onClick={() => engineRef.current?.setScreen('SKINS_SHOP')}
+                    className={`flex items-center gap-1.5 rounded-xl border-2 border-[#3B2414] bg-amber-100 font-bold text-[#3B2414] shadow-[0_3px_0_#3b2414] active:translate-y-0.5 whitespace-nowrap ${
+                      orientation.isCompactLandscape ? 'px-3 py-1 text-[11px]' : 'px-4 py-2 text-sm'
+                    }`}
+                  >
+                    <ShoppingBag className={`${orientation.isCompactLandscape ? 'h-3.5 w-3.5' : 'h-4 w-4'} text-amber-600`} />
+                    Skins ({save?.ownedSkins?.length ?? 0}/30)
+                  </button>
                 </div>
               </div>
             </div>
@@ -978,7 +992,7 @@ export default function App() {
                 <span aria-hidden="true">·</span>
                 <span>F / X: Escupir</span>
                 <span aria-hidden="true">·</span>
-                <span>Shift / E: Embestir y Parry</span>
+                <span>Shift / E: Embestir (genera Parry)</span>
                 <span aria-hidden="true">·</span>
                 <span>P: Pausar</span>
               </div>
@@ -1216,7 +1230,7 @@ export default function App() {
                 </h2>
                 {!orientation.isCompactLandscape && (
                   <p className="text-xs font-medium text-[#7A5230] sm:text-sm">
-                    Recoge jeringas durante el recorrido para crecer hasta Carnero Titán.
+                    Recoge jeringas durante el recorrido para mutar y evolucionar a los personajes por las 5 fases.
                   </p>
                 )}
               </div>
@@ -1582,6 +1596,29 @@ export default function App() {
             </div>
           </div>
         </div>
+      )}
+
+      {/* SKINS SHOP (30 unique skins: 10 per hero, bought with coins) */}
+      {hud.screen === 'SKINS_SHOP' && (
+        <SkinsShopModal
+          initialHero={hud.hero}
+          save={save}
+          totalCoins={hud.totalCoins}
+          unlockedCapibara={hud.unlockedCapibara}
+          unlockedCheems={hud.unlockedCheems}
+          isCompactLandscape={orientation.isCompactLandscape}
+          onClose={() => engineRef.current?.setScreen('TITLE_MENU')}
+          onPurchase={(skinId) => {
+            const ok = engineRef.current?.purchaseSkin(skinId) ?? false;
+            if (ok && engineRef.current) setSave(engineRef.current.getSaveData());
+            return ok;
+          }}
+          onEquip={(hero, skinId) => {
+            const ok = engineRef.current?.equipSkin(hero, skinId) ?? false;
+            if (ok && engineRef.current) setSave(engineRef.current.getSaveData());
+            return ok;
+          }}
+        />
       )}
 
       {/* ENDING CUTSCENES (Normal Rescue & True Hard Mode Páramo Ending) */}

@@ -1,3 +1,4 @@
+import { getSkinById } from './skins';
 import type { BossState, Enemy, PlayerState } from './types';
 
 const INK = '#2A180D';
@@ -18,7 +19,9 @@ export function drawCapibaraBody(ctx: CanvasRenderingContext2D, p: PlayerState, 
     4: { fur: '#432B1D', shade: '#2A1A11', hi: '#66432F', ink: '#170E09' },
     5: { fur: '#1A161E', shade: '#0B090D', hi: '#3C354A', ink: '#08070A' },
   } as const;
-  const pal = palettes[p.phase];
+  const skin = getSkinById(p.skinId);
+  const basePal = palettes[p.phase];
+  const pal = skin?.woolTint ? { ...basePal, fur: skin.woolTint } : basePal;
 
   // Stocky potato-shaped capybara legs
   const legSwing = p.grounded ? Math.sin(p.legCycle * 1.4) * 8 : Math.sin(time * 8) * 4;
@@ -78,9 +81,12 @@ export function drawCapibaraHead(ctx: CanvasRenderingContext2D, p: PlayerState, 
     4: { fur: '#432B1D', snout: '#2B1B12', ear: '#1E120B', ink: '#170E09' },
     5: { fur: '#1A161E', snout: '#0F0C12', ear: '#272030', ink: '#08070A' },
   } as const;
+  const skin = getSkinById(p.skinId);
   const pal = isMutant
     ? { fur: '#2D1418', snout: '#1A0B0E', ear: '#3F1820', ink: '#0C0507' }
-    : palettes[p.phase];
+    : skin?.woolTint
+      ? { ...palettes[p.phase], fur: skin.woolTint }
+      : palettes[p.phase];
 
   // Tiny rounded capybara ear
   ctx.fillStyle = pal.ear;
@@ -202,7 +208,8 @@ export function drawCheemsBody(ctx: CanvasRenderingContext2D, p: PlayerState, ti
     4: { fur: '#4B3121', belly: '#A8866C', shade: '#2D1C12', ink: '#170E09' },
     5: { fur: '#19161E', belly: '#3F3A4E', shade: '#0B090D', ink: '#08070A' },
   } as const;
-  const pal = palettes[p.phase];
+  const skin = getSkinById(p.skinId);
+  const pal = skin?.woolTint ? { ...palettes[p.phase], fur: skin.woolTint } : palettes[p.phase];
 
   // Iconic curled fluffy Shiba/Akita tail!
   ctx.save();
@@ -278,9 +285,12 @@ export function drawCheemsHead(ctx: CanvasRenderingContext2D, p: PlayerState, ti
     4: { fur: '#4B3121', cream: '#B8977A', nose: '#09090B', ink: '#170E09' },
     5: { fur: '#19161E', cream: '#524B64', nose: '#F59E0B', ink: '#08070A' },
   } as const;
+  const skin = getSkinById(p.skinId);
   const pal = isMutant
     ? { fur: '#2B1116', cream: '#F97316', nose: '#FEF08A', ink: '#0C0507' }
-    : palettes[p.phase];
+    : skin?.woolTint
+      ? { ...palettes[p.phase], fur: skin.woolTint }
+      : palettes[p.phase];
 
   // Pointed triangular Akita ears!
   const drawEar = (ex: number, ey: number, rot: number) => {
