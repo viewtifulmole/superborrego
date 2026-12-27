@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
   ArrowUp,
+  Clapperboard,
   Coins,
   Droplet,
   Flame,
@@ -26,6 +27,7 @@ import {
   VolumeX,
   Zap,
 } from 'lucide-react';
+import { IntroCutscene } from './components/IntroCutscene';
 import { PWAInstallButton } from './components/PWAInstallButton';
 import { BOSSES, getHeroPhases, getLevelsForHero, HERO_META } from './game/data';
 import { SuperBorregoEngine } from './game/engine';
@@ -102,11 +104,12 @@ export default function App() {
   const [save, setSave] = useState<SaveData | null>(null);
   const [heroImgFailed, setHeroImgFailed] = useState(false);
   const [isOnline, setIsOnline] = useState(typeof navigator !== 'undefined' ? navigator.onLine : true);
+  const [showIntro, setShowIntro] = useState(true);
   const [allowPortrait, setAllowPortrait] = useState(false);
   const [rotateHint, setRotateHint] = useState<string | null>(null);
   const autoPausedByPortraitRef = useRef(false);
   const orientation = useMobileOrientation();
-  const showRotateOverlay = orientation.isMobile && orientation.isPortrait && !allowPortrait;
+  const showRotateOverlay = !showIntro && orientation.isMobile && orientation.isPortrait && !allowPortrait;
 
   useEffect(() => {
     const onOnline = () => setIsOnline(true);
@@ -642,6 +645,17 @@ export default function App() {
               </div>
               <div className="flex items-center gap-1.5">
                 <PWAInstallButton compact={orientation.isCompactLandscape} />
+                <button
+                  type="button"
+                  onClick={() => setShowIntro(true)}
+                  aria-label="Ver historia"
+                  title="Ver historia"
+                  className={`flex items-center justify-center border-2 border-[#3B2414] bg-pink-200 text-[#3B2414] ${
+                    orientation.isCompactLandscape ? 'h-7 w-7 rounded-lg' : 'h-9 w-9 rounded-xl'
+                  }`}
+                >
+                  <Clapperboard className={orientation.isCompactLandscape ? 'h-3.5 w-3.5' : 'h-4 w-4'} />
+                </button>
                 {orientation.isMobile && (
                   <button
                     type="button"
@@ -1341,6 +1355,14 @@ export default function App() {
             </div>
           </div>
         </div>
+      )}
+
+      {/* INTRO STORY CUTSCENE (Tap / Click / Key anywhere to skip) */}
+      {showIntro && (
+        <IntroCutscene
+          onComplete={() => setShowIntro(false)}
+          isCompactLandscape={orientation.isCompactLandscape}
+        />
       )}
 
       {!isOnline && (
